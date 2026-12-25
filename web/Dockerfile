@@ -6,6 +6,7 @@ RUN npm install -g pnpm@12.3.4
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY web/package.json web/
+COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
 COPY vendor vendor
 # El token llega del secreto al ejecutar: en la capa solo queda la variable sin sustituir.
@@ -14,7 +15,7 @@ RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN pnpm install --fr
 
 COPY packages packages
 COPY web web
-RUN pnpm --filter web build
+RUN pnpm build:core && pnpm --filter web build
 
 FROM node:24-slim
 
