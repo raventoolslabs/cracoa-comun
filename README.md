@@ -23,9 +23,36 @@ Con Cracoa en marcha (`pnpm dev` en su repo):
 
 ## Producción
 
-`docker compose up -d --build` en el servidor de Cracoa, con `DATABASE_URL`, `CRACOA_APP_SECRET` y `NODE_AUTH_TOKEN`
-en `.env`. En Cracoa, la entrada de `CRACOA_APPS` apunta a `http://comun-web:6302` y
-`http://comun-api:6303/mcp`.
+En el servidor de Cracoa (1.23.0 o posterior), con el `.env` del despliegue: `DATABASE_URL`, `CRACOA_APP_SECRET` y
+`COMUN_PUBLIC_URL`. El token de GitHub Packages solo hace falta para construir.
+
+```bash
+export NODE_AUTH_TOKEN="$(pnpm config get //npm.pkg.github.com/:_authToken)"
+docker compose --env-file /opt/docker/comun/.env up -d --build
+```
+
+En Cracoa, la entrada de `CRACOA_APPS` apunta a `http://comun-web:6302` y `http://comun-api:6303/mcp`.
+
+### Dominio público
+
+La zona sin sesión es la misma web en otro dominio (`COMUN_PUBLIC_URL`). Allí solo existen `/comun`, que muestra la
+portada, `/comun/public/*` y `/comun/api/public/*`; lo demás da 404 (`web/public-zone.ts`). En PRE es
+`https://comun.pre.raventoolslabs.com`, que solo se alcanza por Tailscale.
+
+El front de Cracoa importa los sitios de `./caddy/sites/*.caddy`:
+
+```
+comun.pre.raventoolslabs.com {
+	import common
+	tls /data/certs/comun.pre.raventoolslabs.com.fullchain.pem /data/certs/comun.pre.raventoolslabs.com.key.pem
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+	redir / /comun
+	reverse_proxy comun-web:6302 {
+		# Fijo: es lo que activa el filtro de la zona pública.
+		header_up Host comun.pre.raventoolslabs.com
+	}
+}
+```
 
 ## Fase 0: experimento STARK (`stark/`)
 
