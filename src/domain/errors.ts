@@ -5,3 +5,11 @@ export class ValidationError extends Error {
         this.name = 'ValidationError';
     }
 }
+
+// La red no responde. Lo que no depende de ella sigue funcionando.
+export class ChainUnavailableError extends Error {
+    constructor(cause: unknown) {
+        super('The chain is unavailable', { cause });
+        this.name = 'ChainUnavailableError';
+    }
+}

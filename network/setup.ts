@@ -13,6 +13,8 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { DOCUMENT_REGISTRY, documentRegistryAbi, TRUST_REGISTRY, trustRegistryAbi } from '@comun/core/contracts';
 import { AUTHORITY_CONTEXT, generateKeyPair, sign } from '@comun/core/pqc';
 import { type CertificateRequest, fingerprintOf, issueCertificate } from '@comun/core/x509';
 import { generatePrivateKey, privateKeyToAddress } from 'viem/accounts';
@@ -33,8 +35,6 @@ const forge = (...args: string[]) => {
 
 // Autorizar una cuenta nueva obliga a reiniciar los nodos: estas esperan a los organismos y entidades que vengan.
 const RESERVE_ACCOUNTS = 10;
-const TRUST_REGISTRY = '0x0000000000000000000000000000000000c0a001';
-const DOCUMENT_REGISTRY = '0x0000000000000000000000000000000000c0a002';
 
 if (existsSync(DATA)) {
     console.error('network/data already exists: deleting it loses the keys and the chain');
@@ -42,6 +42,11 @@ if (existsSync(DATA)) {
 }
 // Antes de crear nada: sin Foundry no hay génesis.
 forge('build');
+for (const [name, abi] of Object.entries({ TrustRegistry: trustRegistryAbi, DocumentRegistry: documentRegistryAbi })) {
+    const artifact = readFileSync(join(CONTRACTS, 'out', `${name}.sol`, `${name}.json`), 'utf8');
+    // El backend y la web hablarían con unos contratos que no son estos.
+    if (!isDeepStrictEqual(JSON.parse(artifact).abi, abi)) throw new Error(`Outdated ${name} ABI: pnpm contracts:abi`);
+}
 
 process.umask(0o077);
 mkdirSync(CONFIG, { recursive: true });

@@ -6,14 +6,27 @@ services:
       context: .
       secrets: [node_auth_token]
     container_name: comun-api
+    # De quien son las claves (network/.env): nadie más puede leerlas.
+    user: "${COMUN_UID:?Falta network/.env (pnpm network:setup)}:${COMUN_GID:?}"
     environment:
       - DATABASE_URL
       - CRACOA_API_URL=${CRACOA_API_URL:-http://cracoa-backend:6240}
       - CRACOA_APP_SECRET
       - PORT=6303
+      - BESU_RPC_URL=http://besu-1:8545
+      - KEYS_PATH=/keys
+      - COMUN_ADMIN_ORGANIZATION=${COMUN_ADMIN_ORGANIZATION:?Falta COMUN_ADMIN_ORGANIZATION (.env.example)}
+    volumes:
+      # Con escritura: aquí se guardan las claves nuevas. Si no existe, que falle y no se cree vacía.
+      - type: bind
+        source: ./network/data/keys
+        target: /keys
+        bind:
+          create_host_path: false
     networks:
       - raventoolslabs
       - db
+      - comun-chain
     restart: unless-stopped
 
   comun-web:
@@ -34,6 +47,9 @@ networks:
   raventoolslabs:
     external: true
   db:
+    external: true
+  # La de network/docker-compose.yml, que va antes.
+  comun-chain:
     external: true
 
 secrets:

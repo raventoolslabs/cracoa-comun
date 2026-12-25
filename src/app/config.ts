@@ -10,6 +10,9 @@ export interface Config {
     databaseUrl: string;
     cracoaApiUrl: string;
     appSecret: string;
+    besuUrl: string;
+    keysPath: string;
+    adminOrganization: string;
 }
 
 export const loadConfig = (): Config => {
@@ -21,6 +24,10 @@ export const loadConfig = (): Config => {
         databaseUrl: required('DATABASE_URL'),
         cracoaApiUrl: required('CRACOA_API_URL'),
         appSecret,
+        // Por defecto, la red y las claves de pnpm network:setup.
+        besuUrl: process.env.BESU_RPC_URL || 'http://127.0.0.1:8545',
+        keysPath: process.env.KEYS_PATH || 'network/data/keys',
+        adminOrganization: required('COMUN_ADMIN_ORGANIZATION'),
     };
 };
 
