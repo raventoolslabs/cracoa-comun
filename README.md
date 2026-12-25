@@ -27,6 +27,15 @@ Con Cracoa en marcha (`pnpm dev` en su repo):
 en `.env`. En Cracoa, la entrada de `CRACOA_APPS` apunta a `http://comun-web:6302` y
 `http://comun-api:6303/mcp`.
 
+## Fase 1: núcleo ML-DSA (`packages/core/`)
+
+`@comun/core/pqc` crea claves, firma y verifica con ML-DSA-65; lo usan igual el backend, la web y la extensión. Se
+compila a `packages/core/dist` (`pnpm build:core`, que ya lanzan `dev`, `build` y `check`): tras cambiarlo con `pnpm dev`
+en marcha, hay que repetirlo.
+
+Los tests pasan los vectores ACVP del NIST y lo contrastan con OpenSSL. Para regenerar los vectores:
+`node packages/core/tests/vectors/fetch.mjs`.
+
 ## Fase 1: red Besu (`network/`)
 
 Cuatro validadores QBFT con gas a cero, en Docker. Ocupan unos 2 GB de memoria.

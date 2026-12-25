@@ -1,9 +1,10 @@
 node_modules
 **/node_modules
-dist
+**/dist
 web/.next
 .env
 .git
 .claude
+docs
 stark
 network
