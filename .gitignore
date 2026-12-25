@@ -7,3 +7,5 @@ web/next-env.d.ts
 .claude/settings.local.json
 stark/target
 graphify-out/
+stark/verify-wasm/target
+stark/verify-wasm/pkg

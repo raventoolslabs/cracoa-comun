@@ -4,3 +4,5 @@ dist
 web/.next
 .env
 .git
+.claude
+stark

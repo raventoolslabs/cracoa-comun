@@ -1,0 +1,9 @@
+[package]
+name = "comun-tree"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Su SHA-256 va acelerado dentro de la guest.
+risc0-zkvm = { version = "^3.2.0", default-features = false }
+serde = { version = "1.0", default-features = false, features = ["alloc", "derive"] }

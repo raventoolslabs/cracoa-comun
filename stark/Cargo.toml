@@ -1,0 +1,14 @@
+# Fase 0 (COMUN-1): «empadronada desde antes de esta fecha» con una prueba STARK nativa de RISC Zero.
+[workspace]
+resolver = "2"
+members = ["tree", "host", "methods"]
+# Se compila para wasm32: fuera, para que no unifique features con el host.
+exclude = ["verify-wasm"]
+
+# La guest y los tests tardan mucho más sin optimizar.
+[profile.dev]
+opt-level = 3
+
+[profile.release]
+debug = 1
+lto = true
