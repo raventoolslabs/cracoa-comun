@@ -23,6 +23,7 @@ const setup = () => {
     };
     const app = createApp({
         items,
+        announcements: {} as never,
         chain: {} as never,
         keys: {} as never,
         adminOrganization: 'org-1',

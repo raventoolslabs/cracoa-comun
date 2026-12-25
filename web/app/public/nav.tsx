@@ -1,0 +1,25 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const SECTIONS = [{ href: '/public/bulletin', label: 'Boletín' }];
+
+export const Nav = ({ className }: { className: string }) => {
+    const pathname = usePathname();
+
+    return (
+        <nav aria-label="Secciones" className={className}>
+            {SECTIONS.map(({ href, label }) => (
+                <Link
+                    key={href}
+                    href={href}
+                    aria-current={pathname === href ? 'page' : undefined}
+                    className="inline-flex h-11 items-center text-ink-mute hover:text-ink aria-[current]:font-semibold aria-[current]:text-ink"
+                >
+                    {label}
+                </Link>
+            ))}
+        </nav>
+    );
+};

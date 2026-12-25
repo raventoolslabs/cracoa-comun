@@ -5,22 +5,26 @@ import {
     TRUST_REGISTRY,
     trustRegistryAbi,
 } from '@comun/core/contracts';
-import { readCertificate } from '@comun/core/x509';
+import { fingerprintOf, readCertificate } from '@comun/core/x509';
 import {
     BaseError,
     type ContractFunctionArgs,
     type ContractFunctionName,
     createPublicClient,
     createWalletClient,
+    decodeFunctionData,
     defineChain,
     hexToBytes,
     hexToString,
     http,
     HttpRequestError,
     TimeoutError,
+    stringToHex,
+    toHex,
     type TransactionReceipt,
 } from 'viem';
 import type { CallResult, Chain, Hex, KeyHolder } from '../../app/ports/chain.port.js';
+import type { AuthorityChange } from '../../domain/entities/announcement.js';
 import { ChainUnavailableError } from '../../domain/errors.js';
 import type { FileKeyStore } from '../keys/file-key-store.js';
 
@@ -33,6 +37,17 @@ export const documentRegistry = { address: DOCUMENT_REGISTRY, abi: documentRegis
 
 type Contract = typeof trustRegistry | typeof documentRegistry;
 type WriteName<C extends Contract> = ContractFunctionName<C['abi'], 'nonpayable'>;
+
+const CONFIRMED = 2;
+const REPLACED = 1;
+
+const dateOf = (seconds: bigint): Date => new Date(Number(seconds) * 1000);
+
+const publicKeyOf = (certificate: Hex): Uint8Array => {
+    const info = readCertificate(hexToBytes(certificate));
+    if (!info) throw new Error('Unreadable certificate in the registry');
+    return info.publicKey;
+};
 
 const unavailable = (error: unknown): boolean =>
     error instanceof BaseError &&
@@ -112,6 +127,119 @@ export class BesuAdapter implements Chain {
                         return { code: hexToString(code), account, publicKey: inForce?.publicKey ?? null };
                     }),
             ];
+        });
+    }
+
+    genesis() {
+        return this.reach(async () => {
+            const { client } = this;
+            const [block, registrarCode, bulletinCode, [authorityCode]] = await Promise.all([
+                client.getBlock({ blockNumber: 0n }),
+                client.readContract({ ...trustRegistry, functionName: 'REGISTRAR' }),
+                client.readContract({ ...documentRegistry, functionName: 'BULLETIN' }),
+                client.readContract({ ...trustRegistry, functionName: 'authorityCodes' }),
+            ]);
+            const holders = await Promise.all([
+                client.readContract({ ...trustRegistry, functionName: 'getOrganism', args: [registrarCode] }),
+                client.readContract({ ...trustRegistry, functionName: 'getOrganism', args: [bulletinCode] }),
+                client.readContract({ ...trustRegistry, functionName: 'getAuthority', args: [authorityCode] }),
+            ]);
+            const codes = [registrarCode, bulletinCode, authorityCode];
+            return {
+                startedAt: dateOf(block.timestamp),
+                holders: holders.map(({ name, keys }, i) => ({
+                    code: hexToString(codes[i]),
+                    name,
+                    publicKey: publicKeyOf(keys[0].certificate),
+                })),
+            };
+        });
+    }
+
+    async proposalCount(): Promise<number> {
+        return Number(
+            await this.reach(() => this.client.readContract({ ...trustRegistry, functionName: 'proposalCount' })),
+        );
+    }
+
+    confirmedChange(proposal: number): Promise<AuthorityChange | null> {
+        return this.reach(async () => {
+            const { status, call } = await this.client.readContract({
+                ...trustRegistry,
+                functionName: 'getProposal',
+                args: [BigInt(proposal)],
+            });
+            if (status !== CONFIRMED) return null;
+
+            const { functionName, args } = decodeFunctionData({ abi: trustRegistryAbi, data: call });
+            const code = args![0] as Hex;
+            const authority = await this.client.readContract({
+                ...trustRegistry,
+                functionName: 'getAuthority',
+                args: [code],
+            });
+            const { name, keys } = authority;
+            const fingerprint = (certificate: Hex) => fingerprintOf(publicKeyOf(certificate));
+
+            // Las fechas, del registro: el anuncio puede publicarse más tarde.
+            switch (functionName) {
+                case 'acceptAuthority':
+                    return {
+                        type: 'accepted',
+                        name,
+                        since: dateOf(authority.acceptedAt),
+                        fingerprint: fingerprint(args[3]),
+                    };
+                case 'setAuthorityKey': {
+                    const index = keys.findIndex(({ certificate }) => certificate === args[1]);
+                    return {
+                        type: 'key-changed',
+                        name,
+                        since: dateOf(keys[index].validFrom),
+                        fingerprint: fingerprint(args[1]),
+                        // Una revocada ya tuvo su anuncio, y no es solo «la anterior».
+                        previous:
+                            keys[index - 1]?.closure === REPLACED ? fingerprint(keys[index - 1].certificate) : null,
+                    };
+                }
+                case 'revokeAuthorityKey':
+                    return {
+                        type: 'key-revoked',
+                        name,
+                        since: dateOf(args[2]),
+                        fingerprint: fingerprint(keys[Number(args[1])].certificate),
+                    };
+                case 'removeAuthority':
+                    return { type: 'removed', name, since: dateOf(authority.removedAt) };
+                default:
+                    throw new Error(`Unexpected change ${functionName}`);
+            }
+        });
+    }
+
+    async bulletin(): Promise<KeyHolder> {
+        const code = hexToString(
+            await this.reach(() => this.client.readContract({ ...documentRegistry, functionName: 'BULLETIN' })),
+        );
+        const holder = (await this.keyHolders()).find((candidate) => candidate.code === code);
+        if (!holder) throw new Error('The bulletin is not registered');
+        return holder;
+    }
+
+    async registerAnnouncement(entry: { csv: string; capturedOn: number; pdfHash: Uint8Array; url: string }) {
+        const { account } = await this.bulletin();
+        const { csv, capturedOn, pdfHash, url } = entry;
+        await this.write(account, documentRegistry, 'registerPublic', [csv, capturedOn, toHex(pdfHash), url]);
+    }
+
+    registeredAt(documentId: string): Promise<Date | null> {
+        return this.reach(async () => {
+            // El token es el propio identificador (DocumentRegistry.tokenIdOf).
+            const args = [BigInt(stringToHex(documentId))] as const;
+            const status = await this.client.readContract({ ...documentRegistry, functionName: 'statusOf', args });
+            if (status === 0) return null;
+            const document = await this.client.readContract({ ...documentRegistry, functionName: 'getDocument', args });
+            return dateOf(document.registeredAt);
         });
     }
 

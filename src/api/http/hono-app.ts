@@ -5,6 +5,7 @@ import { itemsRoutes } from './routes/items.routes.js';
 import { publicRoutes } from './routes/public.routes.js';
 import { registryRoutes } from './routes/registry.routes.js';
 import { handleMcp } from '../mcp/mcp-server.js';
+import { AnnouncementRepository } from '../../app/ports/announcement.repository.js';
 import { Chain } from '../../app/ports/chain.port.js';
 import { ItemRepository } from '../../app/ports/item.repository.js';
 import { KeyStore } from '../../app/ports/key-store.port.js';
@@ -13,6 +14,7 @@ import { ChainUnavailableError, ValidationError } from '../../domain/errors.js';
 
 export interface AppDeps {
     items: ItemRepository;
+    announcements: AnnouncementRepository;
     chain: Chain;
     keys: KeyStore;
     // La organización de Cracoa cuyos administradores llevan el registro.

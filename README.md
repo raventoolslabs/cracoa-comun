@@ -130,6 +130,25 @@ Con [Foundry](https://getfoundry.sh); las librerías de Solidity las instala `pn
 - Solo el boletín registra documentos públicos, con el CSV, el hash del PDF y el enlace.
 - Revocar cambia el estado, sin borrarlo ni decir el motivo.
 
+## Fase 2: boletín
+
+Cada minuto, el backend busca en la red cambios confirmados en las entidades certificadoras que no tengan anuncio, y los
+publica. El primero de todos lleva las huellas de las claves del arranque, y solo sale si el servidor tiene esas claves.
+
+1. Crea el PDF, con su CSV y su QR, y lo guarda en `app_comun.announcement`. Desde ese momento está en el boletín.
+2. Lo firma con la clave del boletín y lo registra en `DocumentRegistry`, con el CSV, el hash y el enlace.
+3. Lo sella con OpenTimestamps. Cada hora pregunta si ya está en Bitcoin y, cuando lo está, guarda la cabecera del bloque.
+
+Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hecho.
+
+- **Sin `COMUN_PUBLIC_URL` no publica nada:** esa dirección queda para siempre en cada PDF y en la red. Cambiarla después
+  rompe los enlaces de los anuncios antiguos.
+- **Si se crea la red de nuevo,** hay que vaciar `app_comun.announcement`: los anuncios son de la red anterior.
+- El boletín está en `/comun/public/bulletin`, y se lee aunque la red no responda. En `/comun/api/public/announcements` está
+  lo que hace falta para comprobar cada anuncio: el PDF, la firma, el `.ots` y la cabecera del bloque.
+- La firma es del PDF completo, con el contexto `cracoa-comun:document:v1`. La comprueba también OpenSSL 3.5, con
+  `openssl pkeyutl -verify -rawin` y `-pkeyopt context-string:cracoa-comun:document:v1`.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:
