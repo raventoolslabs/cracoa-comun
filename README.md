@@ -101,6 +101,13 @@ Con [Foundry](https://getfoundry.sh); las librerías de Solidity las instala `pn
 - Ninguna clave se borra. Una vale para lo registrado desde `validFrom` y antes de `validUntil`.
 - El contrato controla quién escribe, pero no comprueba firmas ML-DSA: eso lo hace quien verifica.
 
+`DocumentRegistry` guarda un NFT por documento, del organismo que lo emite y no transferible:
+
+- El token es el identificador ENI del documento, que sale del CSV. `tokenURI` da los metadatos ENI en la propia cadena.
+- De un documento personal solo guarda la raíz de su árbol. Se registran por lotes; en un bloque caben cien.
+- Solo el boletín registra documentos públicos, con el CSV, el hash del PDF y el enlace.
+- Revocar cambia el estado, sin borrarlo ni decir el motivo.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:
