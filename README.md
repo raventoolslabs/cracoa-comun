@@ -80,6 +80,19 @@ pnpm network:check                                      # producen los cuatro, s
 - Sin transacciones hay un bloque cada 30 s; con ellas, cada 2 s. Con un validador parado, sigue; con dos, se detiene y
   continúa sola cuando vuelven.
 
+## Fase 2: contratos (`contracts/`)
+
+Con [Foundry](https://getfoundry.sh); las librerías de Solidity las instala `pnpm install`. Desde `contracts/`:
+`forge test` y `forge fmt`.
+
+`TrustRegistry` publica las entidades certificadoras, los organismos y sus claves:
+
+- La lista de entidades la cambia el registrador con dos cuentas distintas: una propone y la otra confirma.
+- Cada entidad certifica a sus organismos, cambia sus claves o las revoca con fecha. No puede tocar la lista ni los
+  organismos de otra.
+- Ninguna clave se borra. Una vale para lo registrado desde `validFrom` y antes de `validUntil`.
+- El contrato controla quién escribe, pero no comprueba firmas ML-DSA: eso lo hace quien verifica.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:

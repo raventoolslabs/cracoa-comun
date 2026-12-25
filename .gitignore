@@ -11,3 +11,5 @@ stark/verify-wasm/target
 stark/verify-wasm/pkg
 network/data
 network/.env
+contracts/out
+contracts/cache

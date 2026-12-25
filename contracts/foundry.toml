@@ -1,0 +1,19 @@
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+# Las librerías las instala pnpm, con las demás dependencias.
+libs = ["../node_modules"]
+allow_paths = ["../node_modules"]
+remappings = ["forge-std/=../node_modules/forge-std/src/"]
+auto_detect_remappings = false
+solc = "0.8.30"
+# La de network/genesis.json.
+evm_version = "cancun"
+optimizer = true
+# Sin metadatos: el mismo código compilado en cualquier máquina, porque va en el génesis de la red.
+bytecode_hash = "none"
+cbor_metadata = false
+
+[fmt]
+line_length = 120
