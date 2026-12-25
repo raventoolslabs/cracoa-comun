@@ -143,6 +143,9 @@ importers:
       eslint:
         specifier: ^9.39.2
         version: 9.39.5(jiti@2.7.0)(supports-color@8.1.1)
+      forge-std:
+        specifier: github:foundry-rs/forge-std#v1.18.0
+        version: https://codeload.github.com/foundry-rs/forge-std/tar.gz/429be6ed31a005436cf769b5919680a53d3cefac
       playwright-core:
         specifier: 1.64.1
         version: 1.64.1
@@ -1329,6 +1332,10 @@ packages:
 
   flatted@3.6.1:
     resolution: {integrity: sha512-y+dSAAo8rcx1/R6Z3XbZkNN2bou7nx+EhemVqSpklBZdLCxJbtCG4WnuGXrDanpFht8umbN0+4BLlf8wtDoLhg==}
+
+  forge-std@https://codeload.github.com/foundry-rs/forge-std/tar.gz/429be6ed31a005436cf769b5919680a53d3cefac:
+    resolution: {gitHosted: true, integrity: sha512-4s3oFLa0+Jq9wAiYg8lIuXJ0V/xlBTDeHqe3MXWUXYOn50DCjzZ4Rfg+HRhBBBMMW5doi2Wr1iId6U1TUdwFFQ==, tarball: https://codeload.github.com/foundry-rs/forge-std/tar.gz/429be6ed31a005436cf769b5919680a53d3cefac}
+    version: 1.18.0
 
   forwarded@0.2.0:
     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
@@ -3039,6 +3046,8 @@ snapshots:
       keyv: 4.5.4
 
   flatted@3.6.1: {}
+
+  forge-std@https://codeload.github.com/foundry-rs/forge-std/tar.gz/429be6ed31a005436cf769b5919680a53d3cefac: {}
 
   forwarded@0.2.0: {}
 
