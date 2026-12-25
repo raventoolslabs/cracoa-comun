@@ -5,6 +5,8 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 
 /** El contexto separa los usos de una clave: una firma hecha para uno no vale en otro. */
 export const ROOT_CONTEXT = new TextEncoder().encode('cracoa-comun:root:v1');
+/** La inscripción de una entidad certificadora: el registrador firma su certificado completo. */
+export const AUTHORITY_CONTEXT = new TextEncoder().encode('cracoa-comun:authority:v1');
 
 export interface KeyPair {
     /** 32 bytes: lo único que hay que guardar, las dos claves salen de aquí. */
