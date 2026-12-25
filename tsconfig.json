@@ -9,5 +9,5 @@
         "types": ["node"],
         "noEmit": true
     },
-    "include": ["src", "tests", "packages/core/tests"]
+    "include": ["src", "tests", "packages/core/tests", "network"]
 }

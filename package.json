@@ -10,9 +10,11 @@
         "build:core": "pnpm --filter @comun/core build",
         "build": "pnpm build:core && tsc -p tsconfig.build.json && cp -r src/infrastructure/db/scripts dist/infrastructure/db/ && pnpm --filter web build",
         "start": "node dist/index.js",
-        "lint": "eslint src tests packages/core",
+        "lint": "eslint src tests packages/core network",
         "typecheck": "tsc --noEmit",
         "test": "tsx --test tests/*.test.ts packages/core/tests/*.test.ts",
+        "network:setup": "tsx network/setup.ts",
+        "network:check": "tsx network/check.ts",
         "check": "pnpm build:core && pnpm lint && pnpm typecheck && pnpm test && pnpm --filter web exec next typegen && pnpm --filter web exec tsc --noEmit"
     },
     "engines": {
@@ -36,6 +38,7 @@
         "playwright-core": "1.64.1",
         "tsx": "^4.23.16",
         "typescript": "^5.4.3",
-        "typescript-eslint": "^8.54.0"
+        "typescript-eslint": "^8.54.0",
+        "viem": "^2.58.15"
     }
 }

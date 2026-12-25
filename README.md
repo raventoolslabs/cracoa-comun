@@ -36,6 +36,23 @@ en marcha, hay que repetirlo.
 Los tests pasan los vectores ACVP del NIST y lo contrastan con OpenSSL. Para regenerar los vectores:
 `node packages/core/tests/vectors/fetch.mjs`.
 
+## Fase 1: red Besu (`network/`)
+
+Cuatro validadores QBFT con gas a cero, en Docker. Ocupan unos 2 GB de memoria.
+
+```bash
+pnpm network:setup                                      # una vez: claves, génesis y la cuenta que puede escribir
+docker compose -f network/docker-compose.yml up -d
+pnpm network:check                                      # producen los cuatro, sin gas, y una cuenta ajena no escribe
+```
+
+- El RPC está en `127.0.0.1:8545` y, para otros contenedores, en `http://besu-1:8545` dentro de la red `comun-chain`.
+  Lee cualquiera; escriben las cuentas de `network/data/node-*/permissions_config.toml`. Para autorizar otra, se añade
+  en los cuatro y se reinician.
+- `network/data` lleva las claves y la cadena, fuera de git. Para empezar de cero: `down`, borrar esa carpeta y repetir.
+- Sin transacciones hay un bloque cada 30 s; con ellas, cada 2 s. Con un validador parado, sigue; con dos, se detiene y
+  continúa sola cuando vuelven.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:

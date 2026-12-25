@@ -1,0 +1,68 @@
+# La red propia: cuatro validadores QBFT, los mínimos para seguir con uno caído. Antes, una vez: pnpm network:setup.
+name: comun-network
+
+x-env: &env
+  BESU_OPTS: -Xmx512m
+  # Sincronización completa y gas mínimo 0.
+  BESU_PROFILE: ENTERPRISE
+  BESU_DATA_PATH: /data
+  BESU_GENESIS_FILE: /config/genesis.json
+  # Los nodos se conocen por static-nodes.json, sin buscar otros.
+  BESU_DISCOVERY_ENABLED: "false"
+  BESU_STATIC_NODES_FILE: /config/static-nodes.json
+  # Las cuentas de /data/permissions_config.toml: uno por nodo, porque Besu lo reescribe al arrancar.
+  BESU_PERMISSIONS_ACCOUNTS_CONFIG_FILE_ENABLED: "true"
+
+x-besu: &besu
+  image: hyperledger/besu:26.12.1
+  # Quien ejecutó setup.ts, que es de quien son las claves de ./data.
+  user: "${COMUN_UID:?Falta network/.env (pnpm network:setup)}:${COMUN_GID:?}"
+  restart: unless-stopped
+  environment: *env
+  logging:
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: "5"
+
+services:
+  # El único con RPC: lo lee quien llegue a él y solo escriben las cuentas de permissions_config.toml. Sin las API QBFT, ADMIN
+  # ni PERM: no piden credenciales y permitirían votar validadores o cambiar esa lista.
+  besu-1:
+    <<: *besu
+    container_name: comun-besu-1
+    environment:
+      <<: *env
+      BESU_RPC_HTTP_ENABLED: "true"
+      BESU_RPC_HTTP_API: ETH,NET,WEB3
+      BESU_HOST_ALLOWLIST: localhost,127.0.0.1,besu-1
+    ports:
+      - "127.0.0.1:8545:8545"
+    volumes: ["./data/node-1:/data", "./data/config:/config:ro"]
+    networks: { chain: { ipv4_address: 10.63.0.11 } }
+
+  besu-2:
+    <<: *besu
+    container_name: comun-besu-2
+    volumes: ["./data/node-2:/data", "./data/config:/config:ro"]
+    networks: { chain: { ipv4_address: 10.63.0.12 } }
+
+  besu-3:
+    <<: *besu
+    container_name: comun-besu-3
+    volumes: ["./data/node-3:/data", "./data/config:/config:ro"]
+    networks: { chain: { ipv4_address: 10.63.0.13 } }
+
+  besu-4:
+    <<: *besu
+    container_name: comun-besu-4
+    volumes: ["./data/node-4:/data", "./data/config:/config:ro"]
+    networks: { chain: { ipv4_address: 10.63.0.14 } }
+
+networks:
+  chain:
+    name: comun-chain
+    ipam:
+      config:
+        # Fija, porque static-nodes.json lleva las IP.
+        - subnet: 10.63.0.0/24
