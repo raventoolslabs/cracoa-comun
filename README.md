@@ -63,6 +63,9 @@ en marcha, hay que repetirlo.
 `@comun/core/csv` crea el código de verificación (28 caracteres, 140 bits), el identificador ENI que sale de él, el enlace y
 el QR. El CSV va en el enlace detrás de `#`, para que no llegue a los logs.
 
+`@comun/core/x509` emite, lee y comprueba los certificados de organismos y entidades certificadoras. Son X.509 estándar con
+ML-DSA-65: los valida también OpenSSL 3.5.
+
 `@comun/core/anchor` prepara y comprueba el sello de fecha con OpenTimestamps. De cada lote sale un solo hash hacia los
 calendarios y cada documento recibe su propio `.ots`, que valida cualquier cliente de OpenTimestamps. Bitcoin tarda horas en
 confirmarlo. Después basta el `.ots` y la cabecera del bloque: no hace falta la red Besu ni fiarse de quien da la cabecera.
@@ -73,17 +76,24 @@ Los tests pasan los vectores ACVP del NIST y lo contrastan con OpenSSL. Para reg
 
 ## Fase 1: red Besu (`network/`)
 
-Cuatro validadores QBFT con gas a cero, en Docker. Ocupan unos 2 GB de memoria.
+Cuatro validadores QBFT con gas a cero, en Docker. Ocupan unos 2 GB de memoria. Para crearla hace falta Foundry: los
+contratos van en el bloque génesis.
 
 ```bash
-pnpm network:setup                                      # una vez: claves, génesis y la cuenta que puede escribir
+pnpm network:setup                                      # una vez: claves, cuentas y génesis
 docker compose -f network/docker-compose.yml up -d
-pnpm network:check                                      # producen los cuatro, sin gas, y una cuenta ajena no escribe
+pnpm network:check                                      # bloques, permisos y registro de confianza
 ```
 
 - El RPC está en `127.0.0.1:8545` y, para otros contenedores, en `http://besu-1:8545` dentro de la red `comun-chain`.
   Lee cualquiera; escriben las cuentas de `network/data/node-*/permissions_config.toml`. Para autorizar otra, se añade
   en los cuatro y se reinician.
+- **El génesis** ya trae inscritos el registrador, el boletín y la primera entidad certificadora. La entidad certifica al
+  registrador y él firma la inscripción de la entidad. `TrustRegistry` está en `0x…c0a001` y `DocumentRegistry`, en
+  `0x…c0a002`. Cambiar un contrato obliga a crear la red de nuevo.
+- **Las huellas** de sus claves quedan en `network/data/config/published.json`, para publicarlas fuera de la red.
+- **Las claves privadas**, en `network/data/keys`: `*.key` son cuentas de la red y `*.seed`, claves ML-DSA. Las cuentas
+  `reserve-*` ya están autorizadas y esperan a los organismos y entidades que se den de alta.
 - `network/data` lleva las claves y la cadena, fuera de git. Para empezar de cero: `down`, borrar esa carpeta y repetir.
 - Sin transacciones hay un bloque cada 30 s; con ellas, cada 2 s. Con un validador parado, sigue; con dos, se detiene y
   continúa sola cuando vuelven.

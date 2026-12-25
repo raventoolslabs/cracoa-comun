@@ -1,0 +1,186 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { AsnConvert, OctetString } from '@peculiar/asn1-schema';
+import {
+    AlgorithmIdentifier,
+    AttributeTypeAndValue,
+    AttributeValue,
+    AuthorityKeyIdentifier,
+    BasicConstraints,
+    Certificate,
+    Extension,
+    Extensions,
+    id_ce_authorityKeyIdentifier,
+    id_ce_basicConstraints,
+    id_ce_keyUsage,
+    id_ce_subjectKeyIdentifier,
+    KeyIdentifier,
+    KeyUsage,
+    KeyUsageFlags,
+    Name,
+    RelativeDistinguishedName,
+    SubjectKeyIdentifier,
+    SubjectPublicKeyInfo,
+    TBSCertificate,
+    Validity,
+    Version,
+} from '@peculiar/asn1-x509';
+import { sign, verify } from './pqc.js';
+
+// Certificados X.509 con ML-DSA-65 (RFC 9881). La firma es la nuestra (pqc); la librería solo escribe y lee el DER, así
+// que se comprueban igual en un navegador que aún no conozca ML-DSA.
+
+const ML_DSA_65 = '2.16.840.1.101.3.4.3.18';
+const COMMON_NAME = '2.5.4.3';
+const ORGANIZATIONAL_UNIT = '2.5.4.11';
+// Donde los certificados de sello llevan el identificador de la entidad: aquí, el código DIR3.
+const ORGANIZATION_IDENTIFIER = '2.5.4.97';
+const LEGAL_NOTICE = 'PRUEBA, SIN VALIDEZ LEGAL';
+// El que manda la RFC 9881: así los valida también OpenSSL.
+const NO_CONTEXT = new Uint8Array();
+
+export interface CertificateHolder {
+    code: string;
+    name: string;
+}
+
+export interface CertificateRequest {
+    subject: CertificateHolder;
+    publicKey: Uint8Array;
+    issuer: CertificateHolder & { publicKey: Uint8Array; secretKey: Uint8Array };
+    notBefore: Date;
+    notAfter: Date;
+    /** De entidad certificadora: puede firmar otros certificados, pero no crear más entidades. */
+    isAuthority?: boolean;
+}
+
+export interface CertificateInfo {
+    subject: CertificateHolder;
+    issuer: CertificateHolder;
+    publicKey: Uint8Array;
+    notBefore: Date;
+    notAfter: Date;
+    isAuthority: boolean;
+}
+
+/** La huella de una clave: la que se publica fuera de la red para compararla. */
+export const fingerprintOf = (publicKey: Uint8Array): string =>
+    Array.from(sha256(publicKey), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+const algorithm = () => new AlgorithmIdentifier({ algorithm: ML_DSA_65 });
+
+const nameOf = ({ code, name }: CertificateHolder): Name =>
+    new Name(
+        [
+            [ORGANIZATIONAL_UNIT, LEGAL_NOTICE],
+            [ORGANIZATION_IDENTIFIER, code],
+            [COMMON_NAME, name],
+        ].map(
+            ([type, utf8String]) =>
+                new RelativeDistinguishedName([
+                    new AttributeTypeAndValue({ type, value: new AttributeValue({ utf8String }) }),
+                ]),
+        ),
+    );
+
+const extension = (extnID: string, value: unknown, critical = false): Extension =>
+    new Extension({ extnID, critical, extnValue: new OctetString(AsnConvert.serialize(value)) });
+
+const keyIdentifier = (publicKey: Uint8Array): ArrayBuffer => sha256(publicKey).slice(0, 20).buffer as ArrayBuffer;
+
+const serialNumber = (): ArrayBuffer => {
+    const serial = crypto.getRandomValues(new Uint8Array(16));
+    // Positivo y sin ceros delante, como pide el DER.
+    serial[0] = (serial[0] & 0x7f) | 0x40;
+    return serial.buffer;
+};
+
+export const issueCertificate = (request: CertificateRequest): Uint8Array => {
+    const { subject, publicKey, issuer, notBefore, notAfter, isAuthority = false } = request;
+    const usage = isAuthority
+        ? KeyUsageFlags.keyCertSign | KeyUsageFlags.cRLSign
+        : KeyUsageFlags.digitalSignature | KeyUsageFlags.nonRepudiation;
+
+    const tbsCertificate = new TBSCertificate({
+        version: Version.v3,
+        serialNumber: serialNumber(),
+        signature: algorithm(),
+        issuer: nameOf(issuer),
+        validity: new Validity({ notBefore, notAfter }),
+        subject: nameOf(subject),
+        subjectPublicKeyInfo: new SubjectPublicKeyInfo({
+            algorithm: algorithm(),
+            subjectPublicKey: new Uint8Array(publicKey).buffer,
+        }),
+        extensions: new Extensions([
+            extension(
+                id_ce_basicConstraints,
+                new BasicConstraints(isAuthority ? { cA: true, pathLenConstraint: 0 } : {}),
+                true,
+            ),
+            extension(id_ce_keyUsage, new KeyUsage(usage), true),
+            extension(id_ce_subjectKeyIdentifier, new SubjectKeyIdentifier(keyIdentifier(publicKey))),
+            extension(
+                id_ce_authorityKeyIdentifier,
+                new AuthorityKeyIdentifier({ keyIdentifier: new KeyIdentifier(keyIdentifier(issuer.publicKey)) }),
+            ),
+        ]),
+    });
+
+    const signed = new Uint8Array(AsnConvert.serialize(tbsCertificate));
+    const signature = sign(signed, issuer.secretKey, { context: NO_CONTEXT });
+    return new Uint8Array(
+        AsnConvert.serialize(
+            new Certificate({
+                tbsCertificate,
+                signatureAlgorithm: algorithm(),
+                signatureValue: new Uint8Array(signature).buffer,
+            }),
+        ),
+    );
+};
+
+const holderOf = (name: Name): CertificateHolder => {
+    const attribute = (type: string): string => {
+        const found = name.flatMap((part) => part.filter((item) => item.type === type));
+        if (found.length !== 1) throw new Error(`Expected one ${type}`);
+        return found[0].value.toString();
+    };
+    return { code: attribute(ORGANIZATION_IDENTIFIER), name: attribute(COMMON_NAME) };
+};
+
+/** Lo que dice un certificado, sin comprobar su firma; null si no es uno de ML-DSA-65 bien formado. */
+export const readCertificate = (der: Uint8Array): CertificateInfo | null => {
+    try {
+        const { tbsCertificate: tbs } = AsnConvert.parse(der, Certificate);
+        if (tbs.subjectPublicKeyInfo.algorithm.algorithm !== ML_DSA_65) return null;
+        const constraints = tbs.extensions?.find(({ extnID }) => extnID === id_ce_basicConstraints);
+        return {
+            subject: holderOf(tbs.subject),
+            issuer: holderOf(tbs.issuer),
+            publicKey: new Uint8Array(tbs.subjectPublicKeyInfo.subjectPublicKey),
+            notBefore: tbs.validity.notBefore.getTime(),
+            notAfter: tbs.validity.notAfter.getTime(),
+            isAuthority: Boolean(constraints && AsnConvert.parse(constraints.extnValue.buffer, BasicConstraints).cA),
+        };
+    } catch {
+        return null;
+    }
+};
+
+/** Si lo firmó el dueño de otro certificado, que tiene que ser de entidad certificadora. */
+export const isIssuedBy = (der: Uint8Array, issuerDer: Uint8Array): boolean => {
+    const certificate = readCertificate(der);
+    const issuer = readCertificate(issuerDer);
+    if (!certificate || !issuer?.isAuthority || certificate.issuer.code !== issuer.subject.code) return false;
+
+    const { tbsCertificateRaw, tbsCertificate, signatureAlgorithm, signatureValue } = AsnConvert.parse(
+        der,
+        Certificate,
+    );
+    return (
+        tbsCertificateRaw !== undefined &&
+        signatureAlgorithm.algorithm === ML_DSA_65 &&
+        tbsCertificate.signature.algorithm === ML_DSA_65 &&
+        verify(new Uint8Array(signatureValue), new Uint8Array(tbsCertificateRaw), issuer.publicKey, NO_CONTEXT)
+    );
+};

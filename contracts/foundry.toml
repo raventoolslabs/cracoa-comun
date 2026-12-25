@@ -11,6 +11,8 @@ remappings = [
 ]
 auto_detect_remappings = false
 solc = "0.8.30"
+# script/Genesis.s.sol recibe y deja ahí lo suyo.
+fs_permissions = [{ access = "read-write", path = "./out" }]
 # La de network/genesis.json.
 evm_version = "cancun"
 optimizer = true
