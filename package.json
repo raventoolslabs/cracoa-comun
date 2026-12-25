@@ -10,9 +10,10 @@
         "build:core": "pnpm --filter @comun/core build",
         "build": "pnpm build:core && tsc -p tsconfig.build.json && cp -r src/infrastructure/db/scripts dist/infrastructure/db/ && pnpm --filter web build",
         "start": "node dist/index.js",
-        "lint": "eslint src tests packages/core network",
+        "lint": "eslint src tests packages/core network contracts/abi.ts",
         "typecheck": "tsc --noEmit",
         "test": "tsx --test tests/*.test.ts packages/core/tests/*.test.ts",
+        "contracts:abi": "forge build --root contracts && tsx contracts/abi.ts",
         "network:setup": "tsx network/setup.ts",
         "network:check": "tsx network/check.ts",
         "check": "pnpm build:core && pnpm lint && pnpm typecheck && pnpm test && pnpm --filter web exec next typegen && pnpm --filter web exec tsc --noEmit"
@@ -28,6 +29,7 @@
         "@raventoolslabs/cracoa-app-kit": "^0.1.0",
         "hono": "^4.13.27",
         "pg": "^8.11.3",
+        "viem": "^2.58.15",
         "zod": "^4.6.7"
     },
     "devDependencies": {
@@ -40,7 +42,6 @@
         "playwright-core": "1.64.1",
         "tsx": "^4.23.16",
         "typescript": "^5.4.3",
-        "typescript-eslint": "^8.54.0",
-        "viem": "^2.58.15"
+        "typescript-eslint": "^8.54.0"
     }
 }

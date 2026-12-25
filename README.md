@@ -19,16 +19,18 @@ Con Cracoa en marcha (`pnpm dev` en su repo):
    ```
 
 3. Da acceso en Cracoa → Administración → Aplicaciones (sin decidir, nadie entra).
-4. `pnpm dev` aquí y abre Cracoa en `/comun`.
+4. Pon `COMUN_ADMIN_ORGANIZATION` en `.env` (`.env.example` dice de dónde sale).
+5. `pnpm dev` aquí y abre Cracoa en `/comun`.
 
 ## Producción
 
-En el servidor de Cracoa (1.23.0 o posterior), con el `.env` del despliegue: `DATABASE_URL`, `CRACOA_APP_SECRET` y
-`COMUN_PUBLIC_URL`. El token de GitHub Packages solo hace falta para construir.
+En el servidor de Cracoa (1.23.0 o posterior), con el `.env` del despliegue: `DATABASE_URL`, `CRACOA_APP_SECRET`,
+`COMUN_PUBLIC_URL` y `COMUN_ADMIN_ORGANIZATION`. Antes tiene que estar en marcha la red Besu, que deja
+`network/.env`. El token de GitHub Packages solo hace falta para construir.
 
 ```bash
 export NODE_AUTH_TOKEN="$(pnpm config get //npm.pkg.github.com/:_authToken)"
-docker compose --env-file /opt/docker/comun/.env up -d --build
+docker compose --env-file network/.env --env-file /opt/docker/comun/.env up -d --build
 ```
 
 En Cracoa, la entrada de `CRACOA_APPS` apunta a `http://comun-web:6302` y `http://comun-api:6303/mcp`.
@@ -98,10 +100,20 @@ pnpm network:check                                      # bloques, permisos y re
 - Sin transacciones hay un bloque cada 30 s; con ellas, cada 2 s. Con un validador parado, sigue; con dos, se detiene y
   continúa sola cuando vuelven.
 
+### El backend y la red
+
+- `GET /comun/api/registry/status` dice si el servidor tiene las claves de todos los inscritos. Solo la ven los
+  administradores de `COMUN_ADMIN_ORGANIZATION`, que son quienes llevan el registro.
+- `POST /comun/api/public/chain` es para el navegador de quien comprueba, sin sesión: hace de nodo JSON-RPC, pero solo
+  admite `eth_call` a los dos contratos. El límite de peticiones por IP es el de Caddy.
+- `network/data/keys` se monta en `comun-api` con el usuario que creó la red. **La copia de seguridad de Cracoa no la
+  incluye:** hay que copiarla aparte, porque una clave perdida no se recupera.
+
 ## Fase 2: contratos (`contracts/`)
 
 Con [Foundry](https://getfoundry.sh); las librerías de Solidity las instala `pnpm install`. Desde `contracts/`:
-`forge test` y `forge fmt`.
+`forge test` y `forge fmt`. Si cambia la interfaz de un contrato, `pnpm contracts:abi` actualiza la de
+`@comun/core/contracts`.
 
 `TrustRegistry` publica las entidades certificadoras, los organismos y sus claves:
 

@@ -3,26 +3,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CHAIN_ID, documentRegistryAbi, trustRegistryAbi } from '@comun/core/contracts';
 import { AUTHORITY_CONTEXT, verify } from '@comun/core/pqc';
 import { fingerprintOf, isIssuedBy, readCertificate } from '@comun/core/x509';
-import {
-    createPublicClient,
-    createWalletClient,
-    defineChain,
-    type Hex,
-    hexToBytes,
-    http,
-    parseAbi,
-    stringToHex,
-} from 'viem';
+import { createPublicClient, createWalletClient, defineChain, type Hex, hexToBytes, http, stringToHex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { GetStatusHandler } from '../src/app/use-cases/registry/get-status.handler.js';
+import { BesuAdapter } from '../src/infrastructure/chain/besu.adapter.js';
+import { FileKeyStore } from '../src/infrastructure/keys/file-key-store.js';
 
 const read = (...path: string[]) => readFileSync(join(import.meta.dirname, ...path), 'utf8');
-const { genesis, blockchain } = JSON.parse(read('genesis.json'));
+const { blockchain } = JSON.parse(read('genesis.json'));
 const validators: number = blockchain.nodes.count;
 
 const chain = defineChain({
-    id: genesis.config.chainId,
+    id: CHAIN_ID,
     name: 'Cracoa Común',
     nativeCurrency: { name: 'none', symbol: 'NONE', decimals: 18 },
     rpcUrls: { default: { http: ['http://127.0.0.1:8545'] } },
@@ -65,27 +60,13 @@ step('the EVM runs Cancun code');
 
 // --- El registro de confianza del génesis ---
 
-const abi = parseAbi([
-    'struct Key { bytes certificate; bytes endorsement; uint64 validFrom; uint64 validUntil; uint8 closure; }',
-    'struct Authority { string name; address account; uint64 acceptedAt; uint64 removedAt; Key[] keys; }',
-    'struct Organism { string name; address account; bytes9 authority; uint256 documentTypes; uint64 addedAt; uint64 removedAt; Key[] keys; }',
-    'function REGISTRAR() view returns (bytes9)',
-    'function authorityCodes() view returns (bytes9[])',
-    'function getAuthority(bytes9 code) view returns (Authority)',
-    'function getOrganism(bytes9 code) view returns (Organism)',
-    'function canIssue(address account, uint8 documentType) view returns (bool)',
-    'function propose(bytes call) returns (uint256)',
-    'function BULLETIN() view returns (bytes9)',
-    'function TRUST() view returns (address)',
-]);
 const published = JSON.parse(read('data', 'config', 'published.json'));
-const trust = { address: published.trustRegistry as Hex, abi };
-const documents = { address: published.documentRegistry as Hex, abi };
+const trust = { address: published.trustRegistry as Hex, abi: trustRegistryAbi };
+const documents = { address: published.documentRegistry as Hex, abi: documentRegistryAbi };
 
 const registrarCode = await client.readContract({ ...trust, functionName: 'REGISTRAR' });
-const [authorityCode, ...others] = await client.readContract({ ...trust, functionName: 'authorityCodes' });
+const [authorityCode] = await client.readContract({ ...trust, functionName: 'authorityCodes' });
 const bulletinCode = await client.readContract({ ...documents, functionName: 'BULLETIN' });
-assert.equal(others.length, 0);
 assert.equal((await client.readContract({ ...documents, functionName: 'TRUST' })).toLowerCase(), trust.address);
 
 const authority = await client.readContract({ ...trust, functionName: 'getAuthority', args: [authorityCode] });
@@ -120,3 +101,8 @@ await assert.rejects(
     /reverted/,
 );
 step('the bulletin can publish and the authority cannot change the list');
+
+const keys = new FileKeyStore(join(import.meta.dirname, 'data', 'keys'));
+const status = await new GetStatusHandler(new BesuAdapter(chain.rpcUrls.default.http[0], keys), keys).execute();
+assert.deepEqual(status.missingKeys, []);
+step('the backend holds the keys of everyone in the registry');

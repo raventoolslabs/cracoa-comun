@@ -16,6 +16,10 @@
             "types": "./dist/anchor.d.ts",
             "default": "./dist/anchor.js"
         },
+        "./contracts": {
+            "types": "./dist/contracts.d.ts",
+            "default": "./dist/contracts.js"
+        },
         "./x509": {
             "types": "./dist/x509.d.ts",
             "default": "./dist/x509.js"

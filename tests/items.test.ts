@@ -23,6 +23,9 @@ const setup = () => {
     };
     const app = createApp({
         items,
+        chain: {} as never,
+        keys: {} as never,
+        adminOrganization: 'org-1',
         auth: createMiddleware<CracoaEnv>(async (c, next) => {
             c.set('cracoa', SESSION);
             await next();
@@ -66,7 +69,9 @@ describe('items', () => {
         const { app } = setup();
         await app.request('/api/items', post('/api/items', { title: 'Sillas', notes: 'seis' }));
 
-        const { text } = (await (await app.request('/api/items/summary', { method: 'POST' })).json()) as { text: string };
+        const { text } = (await (await app.request('/api/items/summary', { method: 'POST' })).json()) as {
+            text: string;
+        };
         assert.equal(text, 'Resumen de:\n- Sillas: seis');
     });
 });
