@@ -1,0 +1,18 @@
+# El verificador de RISC Zero para el navegador (COMUN-5). Fuera del workspace: se compila para wasm32.
+[package]
+name = "verify-wasm"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bincode = "1.3"
+# Sin prover ni ejecutor: solo verificar.
+risc0-zkvm = { version = "^3.2.0", default-features = false }
+wasm-bindgen = "0.2.131"
+
+[profile.release]
+lto = true
+opt-level = 3

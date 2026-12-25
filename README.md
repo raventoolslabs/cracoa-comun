@@ -1,1 +1,48 @@
-# cracoa-comun
+# Cracoa Común
+
+App de Cracoa servida bajo `/comun`: backend Hono (`src/`) y web Next (`web/`). Hereda la sesión, la IA y el
+agente de Cracoa (ver `CLAUDE.md`).
+
+Es el piloto de [docs/plan-piloto.md](docs/plan-piloto.md): certificados firmados con ML-DSA-65 que se comprueban con
+el CSV sin ver el documento. Laboratorio: personas ficticias y autoridades simuladas, sin validez legal. Las tareas
+están en el proyecto COMUN de Cracoa Proyects.
+
+## Desarrollo
+
+Con Cracoa en marcha (`pnpm dev` en su repo):
+
+1. Crea el esquema y el rol en su Postgres, una vez (el SQL lo dio `ops/create-app`).
+2. Registra la app en el `.env` de Cracoa y reinícialo:
+
+   ```
+   CRACOA_APPS=[{"slug":"comun","name":"Cracoa Común","url":"http://localhost:6302","mcpUrl":"http://localhost:6303/mcp","secret":"<CRACOA_APP_SECRET de .env>"}]
+   ```
+
+3. Da acceso en Cracoa → Administración → Aplicaciones (sin decidir, nadie entra).
+4. `pnpm dev` aquí y abre Cracoa en `/comun`.
+
+## Producción
+
+`docker compose up -d --build` en el servidor de Cracoa, con `DATABASE_URL`, `CRACOA_APP_SECRET` y `NODE_AUTH_TOKEN`
+en `.env`. En Cracoa, la entrada de `CRACOA_APPS` apunta a `http://comun-web:6302` y
+`http://comun-api:6303/mcp`.
+
+## Fase 0: experimento STARK (`stark/`)
+
+Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:
+
+```bash
+cargo test --release                  # la prueba se verifica; fecha, raíz o límite alterados se rechazan
+cargo run --release --bin bench cycles     # solo cuenta ciclos, en segundos: para optimizar
+cargo run --release --bin bench composite  # mide y deja la prueba en target/fase0/; también succinct y mldsa
+cargo run --release --bin bench            # los tres modos seguidos; mldsa, la referencia, tarda mucho
+```
+
+La verificación en el navegador, con `rustup target add wasm32-unknown-unknown` y `wasm-bindgen-cli` de la misma
+versión que `verify-wasm/Cargo.lock`:
+
+```bash
+(cd verify-wasm && cargo build --release --target wasm32-unknown-unknown)
+wasm-bindgen --target web --out-dir verify-wasm/pkg verify-wasm/target/wasm32-unknown-unknown/release/verify_wasm.wasm
+node verify-wasm/measure.mjs composite succinct   # Chromium headless de Playwright
+```

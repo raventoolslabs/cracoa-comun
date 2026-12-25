@@ -1,0 +1,166 @@
+/* Copia de packages/ui/styles.css de Cracoa (vía Cracoa Shield): Común se ve como Cracoa sin depender de @cracoa/ui,
+   que no se publica. ponytail: copia a mano; se importa el paquete cuando se publique. */
+
+@variant dark (&:where(.dark, .dark *));
+
+/* Tokens semánticos: evitan tener que duplicar cada color con su variante dark:. */
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-line: var(--line);
+    --color-line-soft: var(--line-soft);
+    --color-ink: var(--ink);
+    --color-ink-soft: var(--ink-soft);
+    --color-ink-mute: var(--ink-mute);
+    --color-brand: var(--brand);
+    --color-brand-deep: var(--brand-deep);
+    --color-brand-ink: var(--brand-ink);
+    --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-ink: var(--primary-ink);
+    --color-danger: var(--danger);
+    --color-danger-hover: var(--danger-hover);
+    --color-danger-ink: var(--danger-ink);
+    --color-warning: var(--warning);
+
+    --color-cracoa-blue: #4361ff;
+    --color-cracoa-cyan: #00d1ff;
+    --color-cracoa-violet: #8b5cff;
+    --color-cracoa-pink: #ff5cad;
+    --color-cracoa-orange: #ff9f5c;
+
+    --shadow-sm: 0 1px 2px rgba(11, 16, 32, 0.04), 0 4px 12px rgba(11, 16, 32, 0.04);
+
+    --font-sans: var(--font-geist), system-ui, sans-serif;
+    --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Paleta de web/STYLE.md. brand es el azul de acción (acentos, foco, enlaces);
+   primary, el botón principal neutro que pide la guía. */
+:root {
+    --canvas: #ffffff;
+    --surface: #f6f8fb;
+    --surface-2: #eef2f7;
+    --line: #dce2ea;
+    --line-soft: #e5eaf1;
+    --ink: #0b1020;
+    --ink-soft: #334155;
+    /* Oscurecidos lo justo para 4,5:1 (WCAG AA) también sobre surface-2 y sobre su propio tinte al 10 %. */
+    --ink-mute: #5a6a80;
+    --brand: #4361ff;
+    --brand-deep: #2f4ae6;
+    --brand-ink: #ffffff;
+    --primary: #0b1020;
+    --primary-hover: #1a2238;
+    --primary-ink: #ffffff;
+    /* Los fondos suaves salen del mismo token con opacidad: bg-danger/10. */
+    --danger: #b91c1c;
+    --danger-hover: #991b1b;
+    --danger-ink: #ffffff;
+    --warning: #a14a07;
+    /* Etiquetas: luminosidad y croma de oklch; el tono (--hue) lo pone cada etiqueta. Oscuros para 4,5:1. */
+    --tag-fg: 0.45 0.13;
+    --tag-tint: 0.6 0.12;
+    --tag-dot: 0.6 0.15;
+    --cracoa-gradient: linear-gradient(110deg, #ff9f5c, #ff5cad, #8b5cff, #4361ff, #00d1ff);
+}
+
+.dark {
+    --canvas: #080d19;
+    --surface: #101726;
+    --surface-2: #151e30;
+    --line: #253047;
+    --line-soft: #1b2438;
+    --ink: #f7f9fc;
+    --ink-soft: #d5dce7;
+    --ink-mute: #94a3b8;
+    /* Más claro que en light: el azul base no llega a 4.5:1 sobre el fondo. */
+    --brand: #6b84ff;
+    /* Es el hover: sobre negro aclara en vez de oscurecer. */
+    --brand-deep: #8fa2ff;
+    --brand-ink: #080d19;
+    --primary: #f7f9fc;
+    --primary-hover: #e5eaf1;
+    --primary-ink: #0b1020;
+    /* Como brand: en dark se aclaran para llegar a 4.5:1, y el hover aclara más. */
+    --danger: #f87171;
+    --danger-hover: #fca5a5;
+    --danger-ink: #080d19;
+    --warning: #fcd34d;
+    --tag-fg: 0.83 0.1;
+    --tag-tint: 0.8 0.1;
+    --tag-dot: 0.74 0.14;
+}
+
+/* Color automático de una etiqueta: necesita --hue (ver tagHue en components/ui/Pill). */
+@utility tag-tone {
+    color: oklch(var(--tag-fg) var(--hue));
+    background-color: oklch(var(--tag-tint) var(--hue) / 0.1);
+    border-color: oklch(var(--tag-tint) var(--hue) / 0.28);
+}
+
+@utility tag-dot {
+    background-color: oklch(var(--tag-dot) var(--hue));
+}
+
+/* Un icono de trazo con el color del punto. */
+@utility tag-ink {
+    color: oklch(var(--tag-dot) var(--hue));
+}
+
+/* Texto de ayuda bajo un campo o una sección. */
+@utility text-hint {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ink-mute);
+}
+
+@utility text-gradient {
+    background: var(--cracoa-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+@layer base {
+    h1,
+    h2 {
+        letter-spacing: -0.035em;
+    }
+}
+
+body {
+    background: var(--canvas);
+    color: var(--ink);
+}
+
+@utility custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+
+    &::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    &::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    &::-webkit-scrollbar-thumb {
+        background-color: var(--line);
+        border-radius: 9999px;
+    }
+    &::-webkit-scrollbar-thumb:hover {
+        background-color: var(--ink-mute);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
