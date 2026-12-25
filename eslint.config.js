@@ -1,3 +1,3 @@
 import tseslint from 'typescript-eslint';
 
-export default tseslint.config({ ignores: ['dist/', 'web/'] }, tseslint.configs.recommended);
+export default tseslint.config({ ignores: ['**/dist/', 'web/'] }, tseslint.configs.recommended);
