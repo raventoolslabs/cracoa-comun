@@ -32,12 +32,13 @@ falsa y una firma de otro organismo. En el navegador se rechaza también una pru
 | Directa, antes de optimizar | 27.909 | 65.536 | 15,3 | 608 | 216 | 16,5 | |
 | **Directa, optimizada** | **6.043** | **32.768** | **7,2** | **309** | **205** | **15,2** | **28** |
 | Comprimida (`succinct`), optimizada | 6.043 | 32.768 | 29,3 | 1.417 | 218 | 16,5 | 28 |
-| Referencia: con la firma ML-DSA dentro | 6.392.725 | 7.340.032 | pendiente | pendiente | pendiente | pendiente | |
+| Referencia: con la firma ML-DSA dentro | 6.392.742 | 7.340.032 | 1.857,5 (una ronda) | 9.392 | 1.924 | 142,4 | |
 
 - **La optimización** cambia la entrada y la salida del programa de serde a bytes fijos y quita `std`. El coste va por
   potencias de dos, así que bajar de 65.536 a 32.768 ciclos totales reduce el tiempo a la mitad.
 - **La prueba comprimida no compensa**: con un solo segmento ocupa lo mismo y tarda cuatro veces más.
-- **La firma, fuera**: verificar ML-DSA-65 dentro multiplica por mil los ciclos del programa.
+- **La firma, fuera**: verificar ML-DSA-65 dentro multiplica por mil los ciclos del programa. La prueba tarda 31 minutos,
+  necesita 9,4 GB y pasa del límite de 1 MB.
 - El verificador para el navegador ocupa 1,5 MB sin comprimir.
 
 ## Qué tener en cuenta en la fase 4
