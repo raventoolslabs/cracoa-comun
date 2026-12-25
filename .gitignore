@@ -9,3 +9,5 @@ stark/target
 graphify-out/
 stark/verify-wasm/target
 stark/verify-wasm/pkg
+network/data
+network/.env
