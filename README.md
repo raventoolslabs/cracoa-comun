@@ -60,6 +60,9 @@ comun.pre.raventoolslabs.com {
 compila a `packages/core/dist` (`pnpm build:core`, que ya lanzan `dev`, `build` y `check`): tras cambiarlo con `pnpm dev`
 en marcha, hay que repetirlo.
 
+`@comun/core/csv` crea el código de verificación (28 caracteres, 140 bits), el identificador ENI que sale de él, el enlace y
+el QR. El CSV va en el enlace detrás de `#`, para que no llegue a los logs.
+
 Los tests pasan los vectores ACVP del NIST y lo contrastan con OpenSSL. Para regenerar los vectores:
 `node packages/core/tests/vectors/fetch.mjs`.
 
