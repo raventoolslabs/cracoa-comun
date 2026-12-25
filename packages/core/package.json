@@ -11,6 +11,10 @@
         "./csv": {
             "types": "./dist/csv.d.ts",
             "default": "./dist/csv.js"
+        },
+        "./anchor": {
+            "types": "./dist/anchor.d.ts",
+            "default": "./dist/anchor.js"
         }
     },
     "files": [
@@ -23,6 +27,7 @@
     "dependencies": {
         "@noble/hashes": "2.5.1",
         "@noble/post-quantum": "0.8.1",
+        "@otskit/core": "1.0.0",
         "uqr": "0.1.3"
     },
     "devDependencies": {
