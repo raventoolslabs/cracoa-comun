@@ -28,7 +28,8 @@ se espera a que lo acepten**. No hace falta para cambiar un texto, pasar un colo
 - **Administración** (`/comun` en el dominio de Cracoa): con sesión de Cracoa (`useCracoaUser`) y su asistente
   (`CracoaAssistant`). Organismos, claves, entidades certificadoras, anuncios.
 - **Zona pública** (`COMUN_PUBLIC_URL`, la misma web): verificador, boletín, registro y emisión con login falso. Sin
-  sesión de Cracoa y sin asistente. Con ese `Host`, `web/proxy.ts` solo deja pasar sus rutas.
+  sesión de Cracoa y sin asistente. Sus páginas cuelgan de `web/app/public/` y su API, de `/api/public/*`: con ese
+  `Host`, `web/proxy.ts` no sirve nada más (`web/public-zone.ts`).
 - **Extensión** (`extension/`): la wallet. Vite + React + Tailwind v4 con los mismos tokens y piezas.
 
 En todas, el aviso **«Prueba, sin validez legal»** se ve siempre (`Pill tone="warning"`). La persona titular nunca ve

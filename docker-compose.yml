@@ -24,6 +24,8 @@ services:
     container_name: comun-web
     environment:
       - API_URL=http://comun-api:6303
+      # Obligatoria: sin ella no hay filtro y el dominio público serviría también la administración.
+      - COMUN_PUBLIC_URL=${COMUN_PUBLIC_URL:?Falta COMUN_PUBLIC_URL (.env.example)}
     networks:
       - raventoolslabs
     restart: unless-stopped
