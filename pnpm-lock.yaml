@@ -167,6 +167,9 @@ importers:
       '@noble/post-quantum':
         specifier: 0.8.1
         version: 0.8.1
+      '@otskit/core':
+        specifier: 1.0.0
+        version: 1.0.0
       uqr:
         specifier: 0.1.3
         version: 0.1.3
@@ -807,6 +810,10 @@ packages:
   '@noble/post-quantum@0.8.1':
     resolution: {integrity: sha512-Z0xcFaLfURnLVOv5cr2a++ISaHxYd8a61lJAYjwMYfEWZvhC6tdaacSK5mIuLTnDEjVNq63CHJv9Y4Xm4rDdvg==}
     engines: {node: '>= 20.19.0'}
+
+  '@otskit/core@1.0.0':
+    resolution: {integrity: sha512-DYz7OY8NIHIgnxLHG3j4zSRBG9hUPJ5vNIuQWyScyH8IKlsZS6Dg4B/iWYdBkUdMMEgVxIGQv/Jz76CSt0oK+Q==}
+    engines: {node: '>=22.12.0'}
 
   '@raventoolslabs/cracoa-app-kit@0.1.0':
     resolution: {integrity: sha512-Yrbw/rH8Sx00K0Uj5FkqvJLsY7jzTRx63dc8LZzJjjTGHyF6SrJA+qYkrIW7eGqSNt0Fp8slss1MbcsYZi3L4g==, tarball: https://npm.pkg.github.com/download/@raventoolslabs/cracoa-app-kit/0.1.0/b30f605bcc7072c7e0b011186ae8c20d43f2e1c0}
@@ -2457,6 +2464,8 @@ snapshots:
     dependencies:
       '@noble/curves': 2.5.2
       '@noble/hashes': 2.5.1
+
+  '@otskit/core@1.0.0': {}
 
   '@raventoolslabs/cracoa-app-kit@0.1.0(hono@4.13.28)(react@19.2.3)':
     dependencies:

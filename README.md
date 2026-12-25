@@ -63,6 +63,11 @@ en marcha, hay que repetirlo.
 `@comun/core/csv` crea el código de verificación (28 caracteres, 140 bits), el identificador ENI que sale de él, el enlace y
 el QR. El CSV va en el enlace detrás de `#`, para que no llegue a los logs.
 
+`@comun/core/anchor` prepara y comprueba el sello de fecha con OpenTimestamps. De cada lote sale un solo hash hacia los
+calendarios y cada documento recibe su propio `.ots`, que valida cualquier cliente de OpenTimestamps. Bitcoin tarda horas en
+confirmarlo. Después basta el `.ots` y la cabecera del bloque: no hace falta la red Besu ni fiarse de quien da la cabecera.
+Hablar con los calendarios es cosa de `src/infrastructure/anchor`.
+
 Los tests pasan los vectores ACVP del NIST y lo contrastan con OpenSSL. Para regenerar los vectores:
 `node packages/core/tests/vectors/fetch.mjs`.
 
