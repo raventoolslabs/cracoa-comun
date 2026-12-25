@@ -1,0 +1,110 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+
+// Las piezas de Cracoa (su packages/ui) en pequeño, para la web y la extensión: @cracoa/ui no se publica.
+const BUTTON = {
+    primary: 'bg-primary text-primary-ink hover:bg-primary-hover font-medium',
+    secondary: 'border border-line bg-canvas text-ink hover:bg-surface',
+    danger: 'bg-danger text-danger-ink hover:bg-danger-hover font-medium',
+};
+
+export function Button({
+    variant = 'secondary',
+    className = '',
+    ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTON }) {
+    return (
+        <button
+            type="button"
+            className={`inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm disabled:opacity-50 ${BUTTON[variant]} ${className}`}
+            {...props}
+        />
+    );
+}
+
+const PILL = {
+    brand: 'text-brand-deep bg-brand/10 border-brand/25',
+    neutral: 'text-ink-mute bg-surface-2 border-line',
+    warning: 'text-warning bg-warning/10 border-warning/25',
+};
+
+export const Pill = ({ tone = 'neutral', children }: { tone?: keyof typeof PILL; children: React.ReactNode }) => (
+    <span
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12.5px] font-medium ${PILL[tone]}`}
+    >
+        {children}
+    </span>
+);
+
+export const Alert = ({ children }: { children: React.ReactNode }) => (
+    <p role="alert" className="rounded-xl border border-danger/25 bg-danger/10 px-4 py-3 text-sm text-danger">
+        {children}
+    </p>
+);
+
+const Svg = ({ children, size = 16 }: { children: React.ReactNode; size?: number }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="flex-none"
+    >
+        {children}
+    </svg>
+);
+
+// Un sello con una marca de verificación: el certificado que se comprueba.
+export const ComunIcon = () => (
+    <span className="text-brand">
+        <Svg size={28}>
+            <circle cx="12" cy="9" r="6" />
+            <path d="M9.5 9l1.8 1.8L14.5 7.5" />
+            <path d="M8.5 14L7 21l5-2.5 5 2.5-1.5-7" />
+        </Svg>
+    </span>
+);
+
+// <dialog> nativo: foco atrapado, Esc y fondo sin código propio.
+export function Modal({
+    open,
+    onClose,
+    title,
+    size = 'md',
+    children,
+}: {
+    open: boolean;
+    onClose: () => void;
+    title: string;
+    size?: 'md' | 'lg';
+    children: React.ReactNode;
+}) {
+    const ref = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        if (open && !ref.current?.open) ref.current?.showModal();
+        if (!open) ref.current?.close();
+    }, [open]);
+
+    return (
+        <dialog
+            ref={ref}
+            onClose={onClose}
+            aria-label={title}
+            className={`m-auto w-[calc(100%-2rem)] rounded-[18px] bg-canvas p-0 text-ink shadow-2xl backdrop:bg-ink/45 ${size === 'lg' ? 'max-w-[600px]' : 'max-w-[440px]'}`}
+        >
+            {open && children}
+        </dialog>
+    );
+}
+
+export const ModalFooter = ({ children }: { children: React.ReactNode }) => (
+    <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 pt-[18px] pb-[22px] *:flex-1 sm:*:flex-none">
+        {children}
+    </div>
+);

@@ -1,0 +1,39 @@
+# En el servidor de Cracoa, junto a su compose: las mismas redes externas. Cracoa llega a la web (url en CRACOA_APPS)
+# y al MCP (mcpUrl) por raventoolslabs; el backend, a Postgres por db.
+services:
+  comun-api:
+    build:
+      context: .
+      secrets: [node_auth_token]
+    container_name: comun-api
+    environment:
+      - DATABASE_URL
+      - CRACOA_API_URL=${CRACOA_API_URL:-http://cracoa-backend:6240}
+      - CRACOA_APP_SECRET
+      - PORT=6303
+    networks:
+      - raventoolslabs
+      - db
+    restart: unless-stopped
+
+  comun-web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      secrets: [node_auth_token]
+    container_name: comun-web
+    environment:
+      - API_URL=http://comun-api:6303
+    networks:
+      - raventoolslabs
+    restart: unless-stopped
+
+networks:
+  raventoolslabs:
+    external: true
+  db:
+    external: true
+
+secrets:
+  node_auth_token:
+    environment: NODE_AUTH_TOKEN

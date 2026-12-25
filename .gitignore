@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+web/.next
+web/next-env.d.ts
+*.tsbuildinfo
+.claude/settings.local.json
+stark/target
+graphify-out/

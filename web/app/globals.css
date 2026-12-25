@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import '@comun/ui/tokens.css';
+/* Las clases de las piezas compartidas, que viven fuera de web/. */
+@source '../../packages/ui';
