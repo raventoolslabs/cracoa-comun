@@ -131,6 +131,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@openzeppelin/contracts':
+        specifier: 5.6.1
+        version: 5.6.1
       '@types/node':
         specifier: ^24.19.0
         version: 24.19.5
@@ -813,6 +816,9 @@ packages:
   '@noble/post-quantum@0.8.1':
     resolution: {integrity: sha512-Z0xcFaLfURnLVOv5cr2a++ISaHxYd8a61lJAYjwMYfEWZvhC6tdaacSK5mIuLTnDEjVNq63CHJv9Y4Xm4rDdvg==}
     engines: {node: '>= 20.19.0'}
+
+  '@openzeppelin/contracts@5.6.1':
+    resolution: {integrity: sha512-Ly6SlsVJ3mj+b18W3R8gNufB7dTICT105fJhodGAGgyC2oqnBAhqSiNDJ8V8DLY05cCz81GLI0CU5vNYA1EC/w==}
 
   '@otskit/core@1.0.0':
     resolution: {integrity: sha512-DYz7OY8NIHIgnxLHG3j4zSRBG9hUPJ5vNIuQWyScyH8IKlsZS6Dg4B/iWYdBkUdMMEgVxIGQv/Jz76CSt0oK+Q==}
@@ -2471,6 +2477,8 @@ snapshots:
     dependencies:
       '@noble/curves': 2.5.2
       '@noble/hashes': 2.5.1
+
+  '@openzeppelin/contracts@5.6.1': {}
 
   '@otskit/core@1.0.0': {}
 
