@@ -35,9 +35,6 @@ export type NewAnnouncement = Omit<Announcement, 'pdf'>;
 
 const TIME_ZONE = 'Europe/Madrid';
 
-export const dayOf = (date: Date): number =>
-    Number(date.toLocaleDateString('sv', { timeZone: TIME_ZONE }).replaceAll('-', ''));
-
 export const isoDay = (day: number): string => String(day).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
 
 export const longDate = (date: Date): string =>

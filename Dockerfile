@@ -1,4 +1,13 @@
 # Backend. Se construye desde la raíz (docker-compose.yml).
+
+# El generador de pruebas (stark/prover). Tarda minutos, pero solo se repite si cambia. En el mismo Debian que node:24-slim: con
+# uno más nuevo no encontraría su libc.
+FROM rust:1-slim-bookworm AS prover
+RUN apt-get update && apt-get install -y --no-install-recommends g++ make pkg-config libssl-dev
+WORKDIR /prover
+COPY stark/prover .
+RUN cargo build --release --locked
+
 FROM node:24-slim AS builder
 
 WORKDIR /app
@@ -28,6 +37,8 @@ ENV NODE_ENV=production
 COPY --from=builder --chown=node:node /prod/node_modules node_modules
 COPY --from=builder --chown=node:node /prod/package.json package.json
 COPY --from=builder --chown=node:node /app/dist dist
+COPY --from=prover /prover/target/release/prover /usr/local/bin/comun-prover
+ENV COMUN_PROVER=/usr/local/bin/comun-prover
 USER node
 
 EXPOSE 6303

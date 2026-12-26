@@ -14,7 +14,8 @@ const RESIDENTS: Resident[] = [
         idNumber: 'X0000000T',
         name: 'Omar Benali',
         address: 'Calle de Alcalá 200, 5.º A',
-        registeredSince: '20230901',
+        // Lleva menos de 3 años: de alguien no tiene que constar.
+        registeredSince: '20250901',
         household: 4,
     },
     {

@@ -209,6 +209,23 @@ Para desarrollar, carga la carpeta `extension/dist` en `chrome://extensions`:
 - **Para probar todo en local**, `pnpm dev` necesita esa misma dirección en `COMUN_PUBLIC_URL` y **una red propia**: con ella
   puesta el servidor también publica y registra, y lo que se escribe en la red no se borra.
 
+## Fase 4: comprobar un certificado
+
+En `/comun/public/verify`, con el código del certificado y el DNI o NIE de la persona, el navegador confirma que está
+empadronada en Madrid (`web/lib/verify-certificate.ts`). Del servidor salen dos datos con su firma, no el resultado, y solo a
+quien demuestra que conoce los dos códigos ([docs/formato-arbol.md](docs/formato-arbol.md)). Tras 30 fallos en una hora desde
+una conexión, responde 429.
+
+**«Más de 3 años en el padrón»** se comprueba sin ver la fecha, con una prueba STARK:
+
+- **La genera el servidor** al pedirla, con el ejecutable de `COMUN_PROVER` (`stark/prover`): una cada vez, con prioridad baja, y
+  las últimas 50 quedan en memoria. La imagen de Docker ya lo lleva; compilarla la primera vez tarda una media hora.
+  Sin esa variable, la respuesta es «No se puede comprobar ahora».
+- **La comprueba el navegador** con 1,5 MB de WebAssembly (`stark/verify-wasm`), que solo se descargan al pedirlo. Los compila
+  `web/Dockerfile` y, en local, `pnpm stark:web`.
+- **El programa está guardado compilado** en `stark/prover/registered_before.bin`, y la web solo acepta su identificador
+  (`RESIDENCE_PROGRAM`). Si cambia `stark/methods`, hay que actualizar los dos: `cargo test --release` en `stark/` avisa.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:

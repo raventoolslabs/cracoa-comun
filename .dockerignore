@@ -6,5 +6,9 @@ web/.next
 .git
 .claude
 docs
-stark
+stark/*
+!stark/prover
+!stark/verify-wasm
+stark/*/target
+stark/verify-wasm/pkg
 network

@@ -36,6 +36,14 @@ export class ChainUnavailableError extends Error {
     }
 }
 
+// No se puede generar la prueba: falta el programa, ha fallado o hay demasiadas en espera.
+export class ProverUnavailableError extends Error {
+    constructor() {
+        super('The prover is unavailable');
+        this.name = 'ProverUnavailableError';
+    }
+}
+
 const REJECTIONS: Record<string, string> = {
     AlreadyRegistered: 'Ese código o esa cuenta ya están en el registro.',
     AlreadyRevoked: 'Ese certificado ya está revocado.',

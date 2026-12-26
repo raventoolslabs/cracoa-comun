@@ -15,6 +15,7 @@ export interface Config {
     adminOrganization: string;
     publicUrl: string | null;
     issuer: string | null;
+    proverPath: string | null;
 }
 
 export const loadConfig = (): Config => {
@@ -37,6 +38,8 @@ export const loadConfig = (): Config => {
         publicUrl: process.env.COMUN_PUBLIC_URL?.trim() || null,
         // El organismo que emite los certificados. Sin él no se emite ninguno.
         issuer,
+        // El ejecutable de stark/prover, que ya va en la imagen. Sin él no se comprueban los 3 años en el padrón.
+        proverPath: process.env.COMUN_PROVER?.trim() || null,
     };
 };
 

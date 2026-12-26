@@ -1,7 +1,8 @@
 import { documentIdOf } from '@comun/core/csv';
 import { type CertificateKey, createFields, dniCode, type Field, rootOf } from '@comun/core/disclosure';
+import { dayOf } from '@comun/core/residence';
 import { fingerprintOf } from '@comun/core/x509';
-import { dayOf, isoDay } from './announcement.js';
+import { isoDay } from './announcement.js';
 import { startOfDay } from './registry.js';
 
 /** Una persona del padrón ficticio. */

@@ -2,8 +2,9 @@
 [workspace]
 resolver = "2"
 members = ["tree", "host", "methods"]
-# Se compila para wasm32: fuera, para que no unifique features con el host.
-exclude = ["verify-wasm"]
+# Aparte: verify-wasm se compila para wasm32, y prover en la imagen de comun-api, donde tarda minutos y conviene que no
+# dependa de lo demás.
+exclude = ["verify-wasm", "prover"]
 
 # La guest y los tests tardan mucho más sin optimizar.
 [profile.dev]

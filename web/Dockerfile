@@ -1,4 +1,13 @@
 # Frontend. Se construye desde la raíz (docker-compose.yml).
+
+# Lo que verifica las pruebas de stark/ en el navegador. wasm-bindgen, en la versión de su Cargo.lock.
+FROM rust:1-slim-bookworm AS verifier
+RUN rustup target add wasm32-unknown-unknown && cargo install wasm-bindgen-cli --version 0.2.131 --locked
+WORKDIR /verifier
+COPY stark/verify-wasm .
+RUN cargo build --release --locked --target wasm32-unknown-unknown \
+    && wasm-bindgen --target web --no-typescript --out-dir /residence target/wasm32-unknown-unknown/release/verify_wasm.wasm
+
 FROM node:24-slim AS builder
 
 WORKDIR /app
@@ -31,6 +40,7 @@ ENV HOSTNAME=0.0.0.0
 COPY --from=builder --chown=node:node /app/web/.next/standalone ./
 COPY --from=builder --chown=node:node /app/web/.next/static ./web/.next/static
 COPY --from=builder --chown=node:node /app/web/public ./web/public
+COPY --from=verifier --chown=node:node /residence ./web/public/public/residence
 USER node
 
 EXPOSE 6302

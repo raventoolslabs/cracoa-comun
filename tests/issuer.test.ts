@@ -11,6 +11,7 @@ import { type AppDeps, createApp } from '../src/api/http/hono-app.js';
 import type { CertificateRepository } from '../src/app/ports/certificate.repository.js';
 import type { Chain, Hex } from '../src/app/ports/chain.port.js';
 import type { KeyStore } from '../src/app/ports/key-store.port.js';
+import type { ResidenceProver } from '../src/app/ports/residence-prover.port.js';
 import type { IssuanceDeps } from '../src/app/use-cases/issuance/issuer.js';
 import { RegisterCertificatesHandler } from '../src/app/use-cases/issuance/register-certificates.handler.js';
 import { type Certificate, expiryOf } from '../src/domain/entities/certificate.js';
@@ -28,6 +29,8 @@ const wallet = generateKeyPair();
 let saved: Certificate[];
 let onChain: Map<string, Record<string, unknown>>;
 let batches: number;
+let proven: Uint8Array[];
+let proverFails: boolean;
 let chainFails: 'before' | 'after' | null;
 let custody: KeyPair[];
 let organism: Registry['organisms'][number];
@@ -76,11 +79,22 @@ const keys = {
         custody.find((pair) => Buffer.from(pair.publicKey).equals(publicKey)) ?? null,
 } as unknown as KeyStore;
 
-const start = (issuance: IssuanceDeps | null) =>
-    createApp({ issuance, certificates, adminOrganization: 'org-1', mcpAuth: createMiddleware(async () => {}) } as unknown as AppDeps);
+const prover: ResidenceProver = {
+    prove: async (witness) => {
+        if (proverFails) throw new Error('the prover ended with 1');
+        proven.push(witness);
+        return new Uint8Array([1, 2, 3]);
+    },
+};
+/** Que termine lo que está en la cola. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+const start = (issuance: IssuanceDeps | null, residenceProver: ResidenceProver | null = prover) =>
+    createApp({ issuance, certificates, prover: residenceProver, adminOrganization: 'org-1', mcpAuth: createMiddleware(async () => {}) } as unknown as AppDeps);
 
 beforeEach(() => {
     [saved, onChain, batches, chainFails] = [[], new Map(), 0, null];
+    [proven, proverFails] = [[], false];
     custody = [generateKeyPair()];
     organism = {
         code: 'PRB000009',
@@ -384,6 +398,12 @@ describe('checking a certificate', () => {
         });
         return { status: response.status, body: await response.json() };
     };
+    const residence = (documentId: string, access: string) =>
+        app.request(`/api/public/certificates/${documentId}/residence`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ access }),
+        });
     const accessFor = async (idNumber: string, csv: string) => accessOf(await dniCode(idNumber, csv));
 
     it('gives only the municipality and the code to who knows the CSV and the DNI or NIE', async () => {
@@ -437,5 +457,48 @@ describe('checking a certificate', () => {
         for (const access of [undefined, '', 'nope', ['a'], 'A'.repeat(64)]) {
             assert.equal((await disclosure(documentIdOf(csv), access)).status, 400);
         }
+    });
+
+    it('proves more than three years once, and gives the same proof to everyone', async () => {
+        const { csv } = await issueTo();
+        const [id, access] = [documentIdOf(csv), await accessFor('99999999R', csv)];
+        const answers = await Promise.all([residence(id, access), residence(id, access)]);
+        assert.deepEqual(answers.map(({ status }) => status), [202, 202]);
+        await settled();
+
+        const proof = await residence(id, access);
+        assert.equal(proof.status, 200);
+        assert.equal(proof.headers.get('cache-control'), 'no-store');
+        assert.deepEqual(new Uint8Array(await proof.arrayBuffer()), new Uint8Array([1, 2, 3]));
+        assert.equal((await residence(id, access)).status, 200);
+        assert.equal(proven.length, 1);
+        assert.equal(new TextDecoder().decode(proven[0].slice(0, 8)), '20210315');
+    });
+
+    it('does not prove less than three years, nor answers to a wrong DNI', async () => {
+        const { csv } = await issueTo('X0000000T');
+        const id = documentIdOf(csv);
+        assert.equal((await residence(id, await accessFor('X0000000T', csv))).status, 204);
+        assert.equal((await residence(id, await accessFor('99999999R', csv))).status, 404);
+        assert.equal(proven.length, 0);
+    });
+
+    it('tells that the proof failed, and tries again if asked', async () => {
+        const { csv } = await issueTo();
+        const [id, access] = [documentIdOf(csv), await accessFor('99999999R', csv)];
+        proverFails = true;
+        assert.equal((await residence(id, access)).status, 202);
+        await settled();
+        assert.equal((await residence(id, access)).status, 503);
+        proverFails = false;
+        assert.equal((await residence(id, access)).status, 202);
+        await settled();
+        assert.equal((await residence(id, access)).status, 200);
+    });
+
+    it('is unavailable without a prover', async () => {
+        const { csv } = await issueTo();
+        app = start(deps, null);
+        assert.equal((await residence(documentIdOf(csv), await accessFor('99999999R', csv))).status, 503);
     });
 });
