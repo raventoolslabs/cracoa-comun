@@ -1,9 +1,7 @@
 import pg from 'pg';
 import { createCracoa } from '@raventoolslabs/cracoa-app-kit/server';
 import { AppDeps } from './http/hono-app.js';
-import { ConfirmAnchorsHandler } from '../app/use-cases/bulletin/confirm-anchors.handler.js';
 import { PublishAnnouncementsHandler } from '../app/use-cases/bulletin/publish-announcements.handler.js';
-import { OpenTimestampsAdapter } from '../infrastructure/anchor/opentimestamps.adapter.js';
 import { APP_SLUG, Config } from '../app/config.js';
 import { BesuAdapter } from '../infrastructure/chain/besu.adapter.js';
 import { PgAnnouncementRepository } from '../infrastructure/db/repositories/announcement.repository.js';
@@ -31,19 +29,13 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
 export const bulletinTasks = (
     { announcements, chain, keys, adminOrganization }: Omit<AppDeps, 'onConfirmed'>,
     publicUrl: string,
-) => {
-    const timestamper = new OpenTimestampsAdapter();
-
-    return {
-        publish: new PublishAnnouncementsHandler({
-            organization: adminOrganization,
-            announcements,
-            chain,
-            keys,
-            printer: new PdfAnnouncementPrinter(publicUrl),
-            timestamper,
-            urlOf: (documentId) => new URL(`/comun/api/public/announcements/${documentId}/pdf`, publicUrl).href,
-        }),
-        confirmAnchors: new ConfirmAnchorsHandler(adminOrganization, announcements, timestamper),
-    };
-};
+) => ({
+    publish: new PublishAnnouncementsHandler({
+        organization: adminOrganization,
+        announcements,
+        chain,
+        keys,
+        printer: new PdfAnnouncementPrinter(publicUrl),
+        urlOf: (documentId) => new URL(`/comun/api/public/announcements/${documentId}/pdf`, publicUrl).href,
+    }),
+});

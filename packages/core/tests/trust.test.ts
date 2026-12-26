@@ -5,7 +5,6 @@ import { generateCsv } from '../src/csv.js';
 import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, generateKeyPair, ROOT_CONTEXT, sign } from '../src/pqc.js';
 import {
     type AnnouncementEvidence,
-    announcementDate,
     announcementXmp,
     checkAnnouncement,
     type PrintedAnnouncement,
@@ -47,8 +46,6 @@ const evidence: AnnouncementEvidence = {
     csv,
     pdf,
     signature: signed(bulletin),
-    proof: null,
-    blockHeader: null,
     document: { csv, contentHash: hex(createHash('sha256').update(pdf).digest()), registeredAt: START + 100n },
     organism: { code: bulletin.code, keys: [key(certify(bulletin, authority))] },
     authority: { code: authority.code, keys: [endorsed(certify(authority, authority, true), registrar)] },
@@ -113,8 +110,6 @@ describe('checkAnnouncement', () => {
         const broken = { ...evidence.organism, keys: [key(new Uint8Array([1, 2, 3]))] };
         assert.equal(trustedOrganismKey(broken, evidence.authority, evidence.registrar, START), null);
     });
-
-    it('has no date until the timestamp is confirmed', () => assert.equal(announcementDate(evidence), null));
 });
 
 describe('announcement inside its PDF', () => {

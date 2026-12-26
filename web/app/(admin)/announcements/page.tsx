@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Alert, Button, ButtonLink, Pill } from '@comun/ui/components';
+import { Alert, Button, ButtonLink } from '@comun/ui/components';
 import { day } from '../../../lib/format';
 import { PUBLIC_API } from '../../../lib/registry';
 import { ACTIONS, Named, PageHeader, Table } from '../pieces';
@@ -12,13 +12,11 @@ interface Announcement {
     number: string;
     publishedOn: string;
     title: string;
-    anchoredAt: string | null;
 }
 
 const COLUMNS = [
-    { title: 'Anuncio', width: 'w-[42%]' },
-    { title: 'Publicado', label: 'Publicado el', width: 'w-[16%]' },
-    { title: 'Sello de fecha', label: 'Sello de fecha:', width: 'w-[16%]' },
+    { title: 'Anuncio', width: 'w-[54%]' },
+    { title: 'Publicado', label: 'Publicado el', width: 'w-[20%]' },
     { title: ACTIONS, width: 'w-[26%]' },
 ];
 
@@ -49,12 +47,11 @@ export default function AnnouncementsPage() {
             {Array.isArray(announcements) && announcements.length > 0 && (
                 <Table
                     columns={COLUMNS}
-                    rows={announcements.map(({ documentId, csv, number, publishedOn, title, anchoredAt }) => ({
+                    rows={announcements.map(({ documentId, csv, number, publishedOn, title }) => ({
                         key: documentId,
                         cells: [
                             <Named key="title" name={title} detail={`N.º ${number}`} />,
                             day(publishedOn),
-                            anchoredAt ? <Pill tone="brand">Confirmado</Pill> : <Pill>Pendiente</Pill>,
                             <div key="actions" className="flex gap-2 max-md:mt-1">
                                 <ButtonLink
                                     href={`${PUBLIC_API}/announcements/${documentId}/pdf`}

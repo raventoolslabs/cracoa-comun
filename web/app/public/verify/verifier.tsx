@@ -97,7 +97,7 @@ function Result({ csv }: { csv: string }) {
         let current = true;
         // Lo que no se pueda leer no es una respuesta sobre el anuncio.
         verifyAnnouncement(csv)
-            .catch((): Verification => ({ status: 'unavailable', anchoredAt: null }))
+            .catch((): Verification => ({ status: 'unavailable' }))
             .then((found) => current && setResult(found));
         return () => {
             current = false;
@@ -209,12 +209,6 @@ function Other({ result, retry }: { result: Exclude<Verification, { status: 'aut
             <div className="min-w-0">
                 <Heading className="text-[26px] leading-[1.15] sm:text-3xl">{view.title}</Heading>
                 <p className="mt-2 max-w-[520px] text-[15px] leading-relaxed text-ink-soft">{view.text}</p>
-                {result.status === 'unavailable' && result.anchoredAt && (
-                    <p className="mt-2 max-w-[520px] text-[15px] leading-relaxed text-ink-soft">
-                        Lo que sí se sabe es su fecha: un sello externo prueba que ya existía el{' '}
-                        {day(result.anchoredAt)}.
-                    </p>
-                )}
                 <div className="mt-4">{view.action}</div>
             </div>
         </div>

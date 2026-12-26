@@ -1,5 +1,5 @@
 import { Icon } from '@comun/ui/components';
-import { day, shortName, withArticle } from '../../../lib/format';
+import { shortName, withArticle } from '../../../lib/format';
 import type { Verification } from '../../../lib/verify-announcement';
 
 export function Checks({
@@ -23,18 +23,6 @@ export function Checks({
                 {checks.map(([title, text]) => (
                     <Check key={title} title={title} text={text} />
                 ))}
-                {result.anchoredAt ? (
-                    <Check
-                        title="La fecha está confirmada"
-                        text={`Un sello externo prueba que ya existía el ${day(result.anchoredAt)}.`}
-                    />
-                ) : (
-                    <Check
-                        pending
-                        title="La fecha está pendiente de confirmar"
-                        text="El sello externo tarda unas horas. Lo demás ya es válido."
-                    />
-                )}
             </ul>
             <p className="mt-[18px] text-sm leading-relaxed text-ink-mute">
                 La comprobación la hace tu navegador con los datos públicos del registro.
@@ -54,10 +42,10 @@ export function Checks({
     );
 }
 
-const Check = ({ title, text, pending = false }: { title: string; text: string; pending?: boolean }) => (
+const Check = ({ title, text }: { title: string; text: string }) => (
     <li className="flex gap-2.5">
-        <span className={`mt-0.5 ${pending ? 'text-ink-mute' : 'text-brand'}`}>
-            <Icon name={pending ? 'clock' : 'check'} />
+        <span className="mt-0.5 text-brand">
+            <Icon name="check" />
         </span>
         <div className="text-sm leading-normal">
             <strong className="font-semibold">{title}</strong>

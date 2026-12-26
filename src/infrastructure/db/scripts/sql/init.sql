@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS app_comun.proposal (
     PRIMARY KEY (organization, id)
 );
 
--- El boletín. Se crea con su PDF, que ya no cambia; la firma, el registro en la red y el sello de fecha llegan después.
+-- El boletín. Se crea con su PDF, que ya no cambia; la firma y el registro en la red llegan después.
 CREATE TABLE IF NOT EXISTS app_comun.announcement (
     document_id CHAR(30) PRIMARY KEY,
     organization VARCHAR(40) NOT NULL,
@@ -26,11 +26,14 @@ CREATE TABLE IF NOT EXISTS app_comun.announcement (
     content JSONB NOT NULL,
     pdf BYTEA NOT NULL,
     signature BYTEA,
-    registered_at TIMESTAMPTZ,
-    proof BYTEA,
-    block_header BYTEA,
-    anchored_at TIMESTAMPTZ
+    registered_at TIMESTAMPTZ
 );
+
+-- El sello de fecha externo, que ya no se usa.
+ALTER TABLE app_comun.announcement
+    DROP COLUMN IF EXISTS proof,
+    DROP COLUMN IF EXISTS block_header,
+    DROP COLUMN IF EXISTS anchored_at;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_announcement_source ON app_comun.announcement (organization, source);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_announcement_number

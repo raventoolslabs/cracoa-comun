@@ -14,7 +14,7 @@ src/                 backend Hono
   api/               http/ (hono-app, routes), mcp/ (servidor MCP del agente) y deps.ts
   app/               config.ts, use-cases/<agregado>/ y ports/
   domain/            entidades, value objects y errores
-  infrastructure/    db (pg), chain (Besu), anchor (OpenTimestamps), keys…
+  infrastructure/    db (pg), chain (Besu), keys…
 packages/core/       @comun/core: TS puro, sin E/S (pqc, disclosure, csv)
 packages/ui/         @comun/ui: tokens y piezas de interfaz (skill web-ui)
 web/                 Next con basePath /comun (skill web-ui)
@@ -57,7 +57,7 @@ protegen con lo suyo: límite de intentos, sin datos de la organización que no 
 
 ### `src/app/`
 - `use-cases/<agregado>/<accion>.handler.ts`: un caso de uso por fichero, una clase con `execute`.
-- `ports/`: interfaces de persistencia y de servicios externos (`chain`, `anchor`, `signer`…).
+- `ports/`: interfaces de persistencia y de servicios externos (`chain`, `key-store`…).
 
 ### `src/domain/`
 Entidades, value objects y errores: organismo, entidad certificadora, clave, documento, anuncio, certificado. Puede
@@ -65,7 +65,7 @@ importar `@comun/core` (puro, como una librería estándar). Sin `any` ni `snake
 
 ### `src/infrastructure/`
 Implementaciones de los puertos: repositorios con `pg` y SQL a mano, el adaptador de la red (`infrastructure/chain`,
-con viem y las ABI que genera Foundry), OpenTimestamps y la custodia de claves privadas. Aquí sí hay `snake_case` y
+con viem y las ABI que genera Foundry) y la custodia de claves privadas. Aquí sí hay `snake_case` y
 tipos del driver. Cada adaptador trae su conversión entre la forma externa y la entidad: una fila nunca sale de aquí.
 
 ### `packages/core/` (`@comun/core`)

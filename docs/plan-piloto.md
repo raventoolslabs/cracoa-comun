@@ -39,14 +39,12 @@ Una sola red propia, basada en Besu, con lectura pública y escritura autorizada
 + Servicios del piloto (highlighted) · Organismo emisor simulado · Firma ML-DSA-65
 + Verificador web · CSV y DNI o NIE · Muestra solo el dato pedido
 + Red propia sobre Besu, de lectura pública · Emisores de confianza · NFT institucional por documento, con metadatos ENI
-+ OpenTimestamps · Ancla cada lote en Bitcoin · Solo recibe un hash
 + Login falso → Conector
 + Conector ↔ Servicios del piloto
 + Servicios del piloto ↔ Wallet
 + Servicios del piloto → Verificador web
 + Servicios del piloto → Red propia sobre Besu, de lectura pública
 + Verificador web → Red propia sobre Besu, de lectura pública
-+ Red propia sobre Besu, de lectura pública → OpenTimestamps
 
 - **Etapa 1, Besu oficial.** Cuatro validadores QBFT y gas a cero. ML-DSA se usa en certificados y acceso; las transacciones y el consenso siguen con ECDSA.
 - **Etapa 2, Besu modificado.** ML-DSA pasa también a las transacciones y, después, al consenso. Se conservan los contratos y la wallet.
@@ -164,7 +162,7 @@ Su NFT es público por completo, porque el documento no contiene datos personale
 | Tipo documental ENI | Certificado | Publicación |
 | Cómo se comprueba | CSV, DNI o NIE y solo el dato pedido | CSV y firma normal |
 
-El anuncio se publica también en una web independiente de la red y se ancla con OpenTimestamps. Si solo estuviera en la cadena, la red se avalaría a sí misma.
+El anuncio se publica también en una web independiente de la red. Si solo estuviera en la cadena, la red se avalaría a sí misma.
 
 La huella de cada clave se publica también en la web del organismo, para poder contrastarla fuera de la red.
 
@@ -222,7 +220,6 @@ Todo va en TypeScript salvo tres piezas: los contratos, en Solidity; el programa
 | `disclosure` | Árbol de Merkle de los datos y divulgación selectiva | Nuevo, con SD-JWT como referencia |
 | `stark-proof` | Demostración de condiciones, si la fase 0 sale bien | RISC Zero, con prueba STARK nativa |
 | `credentials` | Emisión del certificado a la wallet | OpenID4VCI |
-| `anchor` | Raíz de Merkle por lote, enviada a OpenTimestamps | Librería JavaScript de OpenTimestamps |
 | `clave-connector` | Login falso y, en la fase 5, Cl@ve de pruebas | `node-saml` y el kit de Cl@ve como referencia |
 | `wallet`, `issuer`, `verifier` | Aplicaciones de la demostración | React Native y Node.js |
 
@@ -248,7 +245,6 @@ Primera entrega:
 - [ ] Un dato alterado, como otro municipio, o asociado a otro documento se rechaza
 - [ ] El NFT no se puede transferir y solo su emisor puede revocarlo
 - [ ] En la cadena no aparecen nombres, DNI, NIE, el valor del CSV ni hashes individuales de datos personales; solo la raíz del árbol
-- [ ] La fecha de registro se comprueba con la red apagada, una vez confirmado el anclaje externo
 - [ ] Cualquiera consulta los organismos y sus claves públicas sin registrarse
 - [ ] Se rechaza un documento de un organismo sin certificado de una entidad aceptada, o firmado con una clave dada de baja antes de emitirlo
 - [ ] Tras cambiar la clave de un organismo, sus documentos anteriores se siguen verificando
@@ -283,7 +279,8 @@ El mayor riesgo es legal: la [Ley 39/2015](https://www.boe.es/buscar/act.php?id=
 | Quien tiene el CSV prueba todos los DNI hasta acertar | CSV largo y aleatorio, y Argon2 para encarecerlo; no lo impide del todo |
 | Los metadatos públicos señalan a alguien en un municipio pequeño | Tipo documental genérico, solo el día y registro por lotes |
 | Un QR falso lleva a una web que siempre dice «válido» | Dirección escrita en el PDF; quien verifica a menudo entra por su cuenta |
-| La etapa 1 sigue usando ECDSA internamente | Anclaje externo; la fase 7 lo sustituye por ML-DSA |
+| La etapa 1 sigue usando ECDSA internamente | Aceptado en el laboratorio; la fase 7 lo sustituye por ML-DSA |
+| Quien opera la red puede rehacerla y cambiar las fechas de registro | Aceptado en el laboratorio, donde los cuatro validadores son nuestros; en un sistema real, validadores de varias administraciones o un sello de tiempo cualificado |
 
 No se usarán las pruebas Groth16 de RISC Zero, porque dependen de curva elíptica y no son poscuánticas. Las STARK nativas tienen una seguridad objetivo de unos 96 bits y advertencias de privacidad: valen para investigar, no para producción.
 
@@ -310,7 +307,6 @@ El equipo ya cubre Solidity. Hacen falta además TypeScript para servicios y wal
 
 - [Descargas de Cl@ve](https://administracionelectronica.gob.es/ctt/clave/descargas)
 - [Ley 39/2015, BOE](https://www.boe.es/buscar/act.php?id=BOE-A-2015-10565)
-- [OpenTimestamps](https://opentimestamps.org/)
 - [RISC Zero, tipos de prueba](https://dev.risczero.com/api/3.0/recursion)
 - [Medición pública de ML-DSA-44 en RISC Zero](https://github.com/KaspaKii/kaspa-pq-zk-bench)
 - [Norma Técnica de Interoperabilidad de Documento Electrónico, BOE](https://www.boe.es/buscar/act.php?id=BOE-A-2011-13169)
