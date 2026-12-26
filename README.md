@@ -68,11 +68,6 @@ el QR. El CSV va en el enlace detrás de `#`, para que no llegue a los logs.
 `@comun/core/x509` emite, lee y comprueba los certificados de organismos y entidades certificadoras. Son X.509 estándar con
 ML-DSA-65: los valida también OpenSSL 3.5.
 
-`@comun/core/anchor` prepara y comprueba el sello de fecha con OpenTimestamps. De cada lote sale un solo hash hacia los
-calendarios y cada documento recibe su propio `.ots`, que valida cualquier cliente de OpenTimestamps. Bitcoin tarda horas en
-confirmarlo. Después basta el `.ots` y la cabecera del bloque: no hace falta la red Besu ni fiarse de quien da la cabecera.
-Hablar con los calendarios es cosa de `src/infrastructure/anchor`.
-
 Los tests pasan los vectores ACVP del NIST y lo contrastan con OpenSSL. Para regenerar los vectores:
 `node packages/core/tests/vectors/fetch.mjs`.
 
@@ -154,7 +149,6 @@ publica. El primero de todos lleva las huellas de las claves del arranque, y sol
 
 1. Crea el PDF, con su CSV y su QR, y lo guarda en `app_comun.announcement`. Desde ese momento está en el boletín.
 2. Lo firma con la clave del boletín y lo registra en `DocumentRegistry`, con el CSV, el hash y el enlace.
-3. Lo sella con OpenTimestamps. Cada hora pregunta si ya está en Bitcoin y, cuando lo está, guarda la cabecera del bloque.
 
 Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hecho.
 
@@ -162,7 +156,7 @@ Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hec
   rompe los enlaces de los anuncios antiguos.
 - **Si se crea la red de nuevo,** hay que vaciar `app_comun.announcement`: los anuncios son de la red anterior.
 - El boletín está en `/comun/public/bulletin`, y se lee aunque la red no responda. En `/comun/api/public/announcements` está
-  lo que hace falta para comprobar cada anuncio: el PDF, la firma, el `.ots` y la cabecera del bloque.
+  lo que hace falta para comprobar cada anuncio: el PDF y la firma.
 - La firma es del PDF completo, con el contexto `cracoa-comun:document:v1`. La comprueba también OpenSSL 3.5, con
   `openssl pkeyutl -verify -rawin` y `-pkeyopt context-string:cracoa-comun:document:v1`.
 
@@ -171,9 +165,9 @@ Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hec
 - `/comun/public/verify#<CSV>` comprueba un anuncio y lo enseña. Lo hace el navegador (`web/lib/verify-announcement.ts` y
   `@comun/core/trust`): del servidor salen el PDF, su firma y lo que dicen los contratos, no el resultado.
 - Comprueba que el PDF es el registrado, que lo firmó el boletín con una clave en vigor al registrarlo y que esa clave la
-  certificó una entidad inscrita por el registrador. Después, si sigue vigente y si el sello de fecha está confirmado.
+  certificó una entidad inscrita por el registrador. Después, si sigue vigente.
 - El anuncio que se ve sale del propio PDF, que lleva su contenido en los metadatos XMP. Un texto aparte no iría firmado.
-- Con la red apagada, el resultado es «No se puede comprobar ahora». Si el sello ya está confirmado, da también su fecha.
+- Con la red apagada, el resultado es «No se puede comprobar ahora».
 - `/comun/public/organisms` enseña los organismos, las entidades certificadoras y las huellas de sus claves.
 
 ## Fase 0: experimento STARK (`stark/`)

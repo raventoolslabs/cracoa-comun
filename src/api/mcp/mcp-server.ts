@@ -49,7 +49,6 @@ export const handleMcp = async (
                     title: announcement.title,
                     body: announcement.body,
                     csv: announcement.csv,
-                    timestampConfirmed: announcement.anchoredAt !== null,
                 })),
             ),
     );

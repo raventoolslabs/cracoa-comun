@@ -179,9 +179,6 @@ importers:
       '@noble/post-quantum':
         specifier: 0.8.1
         version: 0.8.1
-      '@otskit/core':
-        specifier: 1.0.0
-        version: 1.0.0
       '@peculiar/asn1-schema':
         specifier: 3.1.1
         version: 3.1.1(asn1js@4.1.0)
@@ -838,10 +835,6 @@ packages:
 
   '@openzeppelin/contracts@5.6.1':
     resolution: {integrity: sha512-Ly6SlsVJ3mj+b18W3R8gNufB7dTICT105fJhodGAGgyC2oqnBAhqSiNDJ8V8DLY05cCz81GLI0CU5vNYA1EC/w==}
-
-  '@otskit/core@1.0.0':
-    resolution: {integrity: sha512-DYz7OY8NIHIgnxLHG3j4zSRBG9hUPJ5vNIuQWyScyH8IKlsZS6Dg4B/iWYdBkUdMMEgVxIGQv/Jz76CSt0oK+Q==}
-    engines: {node: '>=22.12.0'}
 
   '@peculiar/asn1-schema@3.1.1':
     resolution: {integrity: sha512-VNGkl1UooawbnXXjz73CdQ0r33IjPibjEGMzBaY21iHx9k7QDqg8tsRFUs05iyKDtrlll+/wYlr3e54Iqs1dNA==}
@@ -2557,8 +2550,6 @@ snapshots:
       '@noble/hashes': 2.5.1
 
   '@openzeppelin/contracts@5.6.1': {}
-
-  '@otskit/core@1.0.0': {}
 
   '@peculiar/asn1-schema@3.1.1(asn1js@4.1.0)':
     dependencies:

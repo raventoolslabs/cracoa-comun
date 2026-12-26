@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { anchorDigest, createBatch } from '@comun/core/anchor';
 import { generateCsv } from '@comun/core/csv';
 import { DOCUMENT_CONTEXT, sign } from '@comun/core/pqc';
 import { fingerprintOf } from '@comun/core/x509';
@@ -15,12 +14,8 @@ import type { AnnouncementPrinter } from '../../ports/announcement-printer.port.
 import type { AnnouncementRepository } from '../../ports/announcement.repository.js';
 import type { Chain } from '../../ports/chain.port.js';
 import type { KeyStore } from '../../ports/key-store.port.js';
-import type { Timestamper } from '../../ports/timestamper.port.js';
 
 const sha256 = (data: Uint8Array): Uint8Array => new Uint8Array(createHash('sha256').update(data).digest());
-
-/** El sello liga el documento con su identificador. */
-export const digestOf = ({ documentId, pdf }: Announcement): Uint8Array => anchorDigest(documentId, sha256(pdf));
 
 /**
  * Publica un anuncio por cada cambio confirmado que aún no lo tenga. Lo que se anuncia sale de la red, así que se puede
@@ -36,7 +31,6 @@ export class PublishAnnouncementsHandler {
             chain: Chain;
             keys: KeyStore;
             printer: AnnouncementPrinter;
-            timestamper: Timestamper;
             /** La dirección pública del PDF, que queda en la red. */
             urlOf: (documentId: string) => string;
         },
@@ -51,15 +45,13 @@ export class PublishAnnouncementsHandler {
     private async run(): Promise<void> {
         const { announcements, organization } = this.deps;
         const errors: unknown[] = [];
-        // Un paso que falla no detiene a los demás: el sello no necesita la red, y un anuncio no espera por otro.
+        // Un paso que falla no detiene a los demás: un anuncio no espera por otro.
         const attempt = async (step: () => Promise<void>) => step().catch((error) => void errors.push(error));
 
         await attempt(() => this.createMissing(attempt));
-        const unfinished = await announcements.unfinished(organization);
-        for (const announcement of unfinished.filter(({ registeredAt }) => !registeredAt)) {
+        for (const announcement of await announcements.unfinished(organization)) {
             await attempt(() => this.register(announcement));
         }
-        await attempt(() => this.stamp(unfinished.filter(({ proof }) => !proof)));
 
         if (errors.length > 0) throw new AggregateError(errors, 'Some announcements are not finished');
     }
@@ -116,14 +108,5 @@ export class PublishAnnouncementsHandler {
             await chain.registerAnnouncement({ csv, capturedOn, pdfHash: sha256(pdf), url: urlOf(documentId) });
         }
         await announcements.complete(announcement, { registeredAt: await chain.registeredAt(documentId) });
-    }
-
-    private async stamp(pending: Announcement[]): Promise<void> {
-        if (pending.length === 0) return;
-        const batch = createBatch(pending.map(digestOf));
-        const proofs = batch.seal(await this.deps.timestamper.submit(batch.root));
-        for (const [i, announcement] of pending.entries()) {
-            await this.deps.announcements.complete(announcement, { proof: proofs[i] });
-        }
     }
 }

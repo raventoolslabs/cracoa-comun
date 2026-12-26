@@ -29,10 +29,6 @@ export interface Announcement extends AnnouncementContent {
     /** Desde aquí, lo que se va completando después de crearlo. */
     signature: Uint8Array | null;
     registeredAt: Date | null;
-    /** El .ots; confirmado cuando hay también cabecera del bloque de Bitcoin. */
-    proof: Uint8Array | null;
-    blockHeader: Uint8Array | null;
-    anchoredAt: Date | null;
 }
 
 export type NewAnnouncement = Omit<Announcement, 'pdf'>;
@@ -125,7 +121,4 @@ export const newAnnouncement = (
     documentId: documentIdOf(csv),
     signature: null,
     registeredAt: null,
-    proof: null,
-    blockHeader: null,
-    anchoredAt: null,
 });

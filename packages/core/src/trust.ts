@@ -1,7 +1,5 @@
 import { hexToBytes } from '@noble/hashes/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { anchorDigest, verifyAnchor } from './anchor.js';
-import { documentIdOf } from './csv.js';
 import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, verify } from './pqc.js';
 import { type CertificateInfo, isIssuedBy, readCertificate } from './x509.js';
 
@@ -71,9 +69,6 @@ export interface AnnouncementEvidence {
     csv: string;
     pdf: Uint8Array;
     signature: Uint8Array | null;
-    /** El .ots y la cabecera del bloque; null mientras el sello está pendiente. */
-    proof: Uint8Array | null;
-    blockHeader: Uint8Array | null;
     /** Lo que dice DocumentRegistry. */
     document: { csv: string; contentHash: Hex; registeredAt: bigint };
     organism: KeyOwner;
@@ -93,15 +88,6 @@ export const checkAnnouncement = (evidence: AnnouncementEvidence): AnnouncementF
     if (!publicKey) return 'issuer';
     return signature && verify(signature, pdf, publicKey, DOCUMENT_CONTEXT) ? null : 'signature';
 };
-
-/** Desde cuándo existe seguro el documento, o null si no está confirmado. No necesita la red del registro. */
-export const announcementDate = ({
-    csv,
-    pdf,
-    proof,
-    blockHeader,
-}: Pick<AnnouncementEvidence, 'csv' | 'pdf' | 'proof' | 'blockHeader'>): Date | null =>
-    proof && blockHeader && verifyAnchor(proof, blockHeader, anchorDigest(documentIdOf(csv), sha256(pdf)));
 
 // --- El contenido de un anuncio, dentro de su PDF ---
 

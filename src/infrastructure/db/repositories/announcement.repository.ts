@@ -15,18 +15,15 @@ interface SummaryRow {
     csv: string;
     content: AnnouncementContent;
     registered_at: Date | null;
-    anchored_at: Date | null;
 }
 
 interface AnnouncementRow extends SummaryRow {
     pdf: Buffer;
     signature: Buffer | null;
-    proof: Buffer | null;
-    block_header: Buffer | null;
 }
 
-const SUMMARY = 'document_id, organization, source, number, captured_on, csv, content, registered_at, anchored_at';
-const ALL = `${SUMMARY}, pdf, signature, proof, block_header`;
+const SUMMARY = 'document_id, organization, source, number, captured_on, csv, content, registered_at';
+const ALL = `${SUMMARY}, pdf, signature`;
 
 const toSummary = (row: SummaryRow): AnnouncementSummary => ({
     ...row.content,
@@ -37,7 +34,6 @@ const toSummary = (row: SummaryRow): AnnouncementSummary => ({
     capturedOn: row.captured_on,
     csv: row.csv,
     registeredAt: row.registered_at,
-    anchoredAt: row.anchored_at,
 });
 
 const bytes = (value: Buffer | null) => value && new Uint8Array(value);
@@ -46,8 +42,6 @@ const toAnnouncement = (row: AnnouncementRow): Announcement => ({
     ...toSummary(row),
     pdf: new Uint8Array(row.pdf),
     signature: bytes(row.signature),
-    proof: bytes(row.proof),
-    blockHeader: bytes(row.block_header),
 });
 
 export class PgAnnouncementRepository implements AnnouncementRepository {
@@ -91,7 +85,7 @@ export class PgAnnouncementRepository implements AnnouncementRepository {
     async unfinished(organization: string): Promise<Announcement[]> {
         const { rows } = await this.pool.query<AnnouncementRow>(
             `SELECT ${ALL} FROM app_comun.announcement
-              WHERE organization = $1 AND (registered_at IS NULL OR block_header IS NULL)
+              WHERE organization = $1 AND registered_at IS NULL
               ORDER BY captured_on, number`,
             [organization],
         );
@@ -119,18 +113,13 @@ export class PgAnnouncementRepository implements AnnouncementRepository {
     async complete({ organization, documentId }: Announcement, done: Completion): Promise<void> {
         await this.pool.query(
             `UPDATE app_comun.announcement
-                SET signature = COALESCE($3, signature), registered_at = COALESCE($4, registered_at),
-                    proof = COALESCE($5, proof), block_header = COALESCE($6, block_header),
-                    anchored_at = COALESCE($7, anchored_at)
+                SET signature = COALESCE($3, signature), registered_at = COALESCE($4, registered_at)
               WHERE organization = $1 AND document_id = $2`,
             [
                 organization,
                 documentId,
                 done.signature,
                 done.registeredAt,
-                done.proof,
-                done.blockHeader,
-                done.anchoredAt,
             ],
         );
     }

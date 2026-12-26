@@ -21,8 +21,6 @@ const summaryOf = (announcement: AnnouncementSummary) => ({
     publishedOn: isoDay(announcement.capturedOn),
     title: announcement.title,
     summary: announcement.summary,
-    // null, si el sello de fecha aún no está en Bitcoin.
-    anchoredAt: announcement.anchoredAt,
 });
 
 const base64 = (bytes: Uint8Array | null) => bytes && Buffer.from(bytes).toString('base64');
@@ -43,8 +41,6 @@ export const publicRoutes = ({ chain, announcements, adminOrganization }: AppDep
                 return c.json({
                     ...summaryOf(found),
                     signature: base64(found.signature),
-                    proof: base64(found.proof),
-                    blockHeader: base64(found.blockHeader),
                 });
             })
             .get('/announcements/:documentId/pdf', async (c) => {

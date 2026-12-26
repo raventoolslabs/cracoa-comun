@@ -33,7 +33,6 @@ const every = (minutes: number, name: string, task: { execute(): Promise<void> }
 
 if (tasks) {
     every(1, 'Bulletin', tasks.publish);
-    every(60, 'Timestamps', tasks.confirmAnchors);
 } else {
     console.warn('COMUN_PUBLIC_URL is not set: the bulletin will not publish anything');
 }

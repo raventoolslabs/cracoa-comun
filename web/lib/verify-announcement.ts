@@ -1,6 +1,5 @@
 import { documentIdOf } from '@comun/core/csv';
 import {
-    announcementDate,
     type AnnouncementFailure,
     checkAnnouncement,
     type PrintedAnnouncement,
@@ -16,19 +15,15 @@ export type Verification =
           identifier: string;
           pdfUrl: string;
           registeredAt: Date;
-          /** null, si el sello aún está pendiente. */
-          anchoredAt: Date | null;
           printed: PrintedAnnouncement | null;
       }
     | { status: 'mismatch'; failure: AnnouncementFailure | null }
     | { status: 'revoked' }
     | { status: 'preparing' }
-    | { status: 'unavailable'; anchoredAt: Date | null };
+    | { status: 'unavailable' };
 
 interface Published {
     signature: string | null;
-    proof: string | null;
-    blockHeader: string | null;
 }
 
 const decode = (value: string | null) => (value ? Uint8Array.from(atob(value), (char) => char.charCodeAt(0)) : null);
@@ -41,12 +36,10 @@ const download = async (documentId: string) => {
     if (detail.status === 404) return null;
     if (!detail.ok || !file.ok) throw new Error('The bulletin is unavailable');
 
-    const { signature, proof, blockHeader } = (await detail.json()) as Published;
+    const { signature } = (await detail.json()) as Published;
     return {
         pdf: new Uint8Array(await file.arrayBuffer()),
         signature: decode(signature),
-        proof: decode(proof),
-        blockHeader: decode(blockHeader),
     };
 };
 
@@ -56,16 +49,14 @@ export const verifyAnnouncement = async (csv: string): Promise<Verification> => 
     const [published, registered] = await Promise.allSettled([download(documentId), readDocument(documentId)]);
     const file = published.status === 'fulfilled' ? published.value : null;
 
-    // Sin la red no se sabe si sigue vigente, pero el sello externo no depende de ella.
-    if (registered.status === 'rejected') {
-        return { status: 'unavailable', anchoredAt: file && announcementDate({ csv, ...file }) };
-    }
+    // Sin la red no se sabe si sigue vigente.
+    if (registered.status === 'rejected') return { status: 'unavailable' };
     const entry = registered.value;
     if (entry.status === 'revoked' || entry.status === 'expired') return { status: 'revoked' };
-    if (published.status === 'rejected') return { status: 'unavailable', anchoredAt: null };
+    if (published.status === 'rejected') return { status: 'unavailable' };
     if (entry.status !== 'active') return file ? { status: 'preparing' } : { status: 'mismatch', failure: null };
     // Está en la red, pero el boletín no da el documento: no hay qué comprobar.
-    if (!file) return { status: 'unavailable', anchoredAt: null };
+    if (!file) return { status: 'unavailable' };
 
     const { document, organism, authority } = entry;
     const failure = checkAnnouncement({ csv, ...file, ...entry });
@@ -78,7 +69,6 @@ export const verifyAnnouncement = async (csv: string): Promise<Verification> => 
         identifier: `ES_${organism.code}_${Math.floor(document.capturedOn / 10_000)}_${documentId}`,
         pdfUrl: `${PUBLIC_API}/announcements/${documentId}/pdf`,
         registeredAt: new Date(Number(document.registeredAt) * 1000),
-        anchoredAt: announcementDate({ csv, ...file }),
         printed: readAnnouncement(file.pdf),
     };
 };

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
-import { Alert, Icon, Pill } from '@comun/ui/components';
+import { Alert, Icon } from '@comun/ui/components';
 import { day } from '../../../lib/format';
 
 export const metadata: Metadata = { title: 'Boletín · Cracoa Común' };
@@ -11,7 +11,6 @@ interface Announcement {
     publishedOn: string;
     title: string;
     summary: string;
-    anchoredAt: string | null;
 }
 
 // En el servidor, sin pasar por el proxy: la página se lee también sin JavaScript.
@@ -44,7 +43,7 @@ export default async function BulletinPage() {
                 {announcements?.length === 0 && <p className="text-sm text-ink-mute">Todavía no hay ningún anuncio.</p>}
                 {announcements && announcements.length > 0 && (
                     <ol className="divide-y divide-line-soft border-y border-line-soft">
-                        {announcements.map(({ csv, number, publishedOn, title, summary, anchoredAt }) => (
+                        {announcements.map(({ csv, number, publishedOn, title, summary }) => (
                             <li key={csv}>
                                 {/* Con el código tras #, que no llega al servidor. */}
                                 <a
@@ -61,11 +60,6 @@ export default async function BulletinPage() {
                                         <div className="min-w-0">
                                             <h2 className="font-semibold tracking-tight">{title}</h2>
                                             <p className="mt-1 text-sm leading-relaxed text-ink-mute">{summary}</p>
-                                            {!anchoredAt && (
-                                                <div className="mt-2.5">
-                                                    <Pill>Fecha pendiente de confirmar</Pill>
-                                                </div>
-                                            )}
                                         </div>
                                     </div>
                                     <span className="text-ink-mute">

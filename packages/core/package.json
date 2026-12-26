@@ -12,10 +12,6 @@
             "types": "./dist/csv.d.ts",
             "default": "./dist/csv.js"
         },
-        "./anchor": {
-            "types": "./dist/anchor.d.ts",
-            "default": "./dist/anchor.js"
-        },
         "./contracts": {
             "types": "./dist/contracts.d.ts",
             "default": "./dist/contracts.js"
@@ -39,7 +35,6 @@
     "dependencies": {
         "@noble/hashes": "2.5.1",
         "@noble/post-quantum": "0.8.1",
-        "@otskit/core": "1.0.0",
         "@peculiar/asn1-schema": "3.1.1",
         "@peculiar/asn1-x509": "3.1.1",
         "uqr": "0.1.3"
