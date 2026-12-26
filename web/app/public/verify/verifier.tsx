@@ -9,6 +9,7 @@ import { Outcome } from '../outcome';
 import { CertificateCheck } from './certificate';
 import { Checks } from './checks';
 import { Paper } from './paper';
+import { LinkCheck } from './presentation';
 
 const onHashChange = (listener: () => void) => {
     window.addEventListener('hashchange', listener);
@@ -23,11 +24,14 @@ export function Verifier() {
         () => '',
     );
     const csv = parseCsv(hash);
+    const [asking, setAsking] = useState(false);
 
-    return csv ? <Result key={csv} csv={csv} /> : <CodeForm initial={hash} />;
+    if (csv) return <Result key={csv} csv={csv} />;
+    if (asking) return <LinkCheck onClose={() => setAsking(false)} />;
+    return <CodeForm initial={hash} onAsk={() => setAsking(true)} />;
 }
 
-function CodeForm({ initial }: { initial: string }) {
+function CodeForm({ initial, onAsk }: { initial: string; onAsk: () => void }) {
     const [error, setError] = useState(Boolean(initial));
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -64,6 +68,19 @@ function CodeForm({ initial }: { initial: string }) {
                     </Button>
                 </div>
             </form>
+
+            <div className="mt-9 max-w-[620px] border-t border-line-soft pt-5 sm:mt-12">
+                <h2 className="font-semibold tracking-tight">Otra forma de comprobar</h2>
+                <section className="mt-3.5 rounded-[14px] border border-line bg-surface p-[18px]">
+                    <h3 className="font-semibold tracking-tight">Un certificado, sin ver el DNI</h3>
+                    <p className="mt-1.5 mb-4 text-sm leading-relaxed text-ink-mute">
+                        La persona lo demuestra con su cartera. No sabrás quién es.
+                    </p>
+                    <Button onClick={onAsk} className="h-11 w-full sm:w-auto">
+                        Crear enlace
+                    </Button>
+                </section>
+            </div>
 
             <div className="mt-9 max-w-[620px] border-t border-line-soft pt-5 sm:mt-12">
                 <h2 className="font-semibold tracking-tight">¿Has llegado con un QR?</h2>

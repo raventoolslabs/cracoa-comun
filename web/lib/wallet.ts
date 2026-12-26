@@ -1,11 +1,21 @@
-import { type CredentialOffer, type Receipt, WALLET_VERSION } from '@comun/core/issuance';
+import {
+    type CredentialOffer,
+    type PresentationRequest,
+    type Presented,
+    type Receipt,
+    WALLET_VERSION,
+} from '@comun/core/issuance';
 import { useSyncExternalStore } from 'react';
 import { PUBLIC_API } from './registry';
 
 declare global {
     interface Window {
         /** Lo pone la cartera (extension/src/page.ts). */
-        comun?: { version?: number; receive(offer: CredentialOffer): Promise<Receipt> };
+        comun?: {
+            version?: number;
+            receive(offer: CredentialOffer): Promise<Receipt>;
+            present(request: PresentationRequest): Promise<Presented>;
+        };
     }
 }
 

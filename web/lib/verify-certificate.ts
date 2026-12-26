@@ -1,33 +1,60 @@
 import { documentIdOf } from '@comun/core/csv';
 import { accessOf, type Disclosure, dniCode } from '@comun/core/disclosure';
-import { checkCertificate, type Failure } from '@comun/core/trust';
+import { type CertificateEvidence, checkCertificate, type Failure } from '@comun/core/trust';
 import { hexToBytes } from 'viem';
 import { PUBLIC_API, readDocument } from './registry';
 
+/** Lo que se sabe de un certificado bueno. */
+export interface Confirmed {
+    status: 'confirmed';
+    municipality: string;
+    organism: string;
+    authority: string;
+    expiresAt: Date;
+}
+
 export type CertificateVerification =
-    | {
-          status: 'confirmed';
-          municipality: string;
-          organism: string;
-          authority: string;
-          expiresAt: Date;
+    | (Confirmed & {
           /** Lo que hace falta para preguntar algo más (verify-residence.ts). */
           documentId: string;
           access: string;
           root: Uint8Array;
-      }
+      })
     | { status: 'mismatch'; failure: Failure | null }
     | { status: 'revoked' }
     | { status: 'preparing' }
     | { status: 'blocked' }
     | { status: 'unavailable' };
 
-interface Disclosed {
+/** Los datos y la firma, como los da el servidor. */
+export interface Disclosed {
     disclosures: (Omit<Disclosure, 'salt' | 'path'> & { salt: string; path: string[] })[];
     signature: string;
 }
 
 const decode = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+
+/** Con el documento de la red, vigente, y de quién tiene que ser. */
+export const judge = (
+    entry: Extract<Awaited<ReturnType<typeof readDocument>>, { status: 'active' }>,
+    owner: CertificateEvidence['owner'],
+    disclosed: Disclosed,
+): Confirmed | { status: 'mismatch'; failure: Failure } => {
+    const disclosures = disclosed.disclosures.map(({ salt, path, ...item }) => ({
+        ...item,
+        salt: decode(salt),
+        path: path.map(decode),
+    }));
+    const failure = checkCertificate({ ...entry, owner, disclosures, signature: decode(disclosed.signature) });
+    if (failure) return { status: 'mismatch', failure };
+    return {
+        status: 'confirmed',
+        municipality: disclosures.find(({ key }) => key === 'municipality')!.value,
+        organism: entry.organism.name,
+        authority: entry.authority.name,
+        expiresAt: new Date(Number(entry.document.expiresAt) * 1000),
+    };
+};
 
 /** Los datos y la firma; null si el CSV y el DNI o NIE no van juntos. */
 const download = async (documentId: string, access: string) => {
@@ -40,16 +67,7 @@ const download = async (documentId: string, access: string) => {
     if (response.status === 404) return null;
     if (response.status === 429) return 'blocked';
     if (!response.ok) throw new Error(`The issuer answered ${response.status}`);
-
-    const { disclosures, signature } = (await response.json()) as Disclosed;
-    return {
-        disclosures: disclosures.map(({ salt, path, ...item }) => ({
-            ...item,
-            salt: decode(salt),
-            path: path.map(decode),
-        })),
-        signature: decode(signature),
-    };
+    return (await response.json()) as Disclosed;
 };
 
 /**
@@ -71,18 +89,7 @@ export const verifyCertificate = async (csv: string, idNumber: string): Promise<
     if (!answer.value) return { status: 'mismatch', failure: null };
     if (entry.status !== 'active') return { status: 'preparing' };
 
-    const { disclosures, signature } = answer.value;
-    const failure = checkCertificate({ ...entry, dniCode: code, disclosures, signature });
-    if (failure) return { status: 'mismatch', failure };
-
-    return {
-        status: 'confirmed',
-        municipality: disclosures.find(({ key }) => key === 'municipality')!.value,
-        organism: entry.organism.name,
-        authority: entry.authority.name,
-        expiresAt: new Date(Number(entry.document.expiresAt) * 1000),
-        documentId,
-        access,
-        root: hexToBytes(entry.document.contentHash),
-    };
+    const verdict = judge(entry, { key: 'dni_code', value: code }, answer.value);
+    if (verdict.status === 'mismatch') return verdict;
+    return { ...verdict, documentId, access, root: hexToBytes(entry.document.contentHash) };
 };

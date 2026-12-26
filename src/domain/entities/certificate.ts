@@ -1,5 +1,5 @@
 import { documentIdOf } from '@comun/core/csv';
-import { type CertificateKey, createFields, dniCode, type Field, rootOf } from '@comun/core/disclosure';
+import { type CertificateKey, createFields, dniCode, type Field, holderAccessOf, rootOf } from '@comun/core/disclosure';
 import { dayOf } from '@comun/core/residence';
 import { fingerprintOf } from '@comun/core/x509';
 import { isoDay } from './announcement.js';
@@ -26,6 +26,11 @@ export interface Certificate {
     capturedOn: number;
     expiresAt: Date;
     fields: Field<CertificateKey>[];
+    /**
+     * El nonce con el que se pidió, del que la cartera saca otra vez su clave, y lo que hay que saber para recibirlo. null en los
+     * anteriores a la versión 3 de la cartera.
+     */
+    holder: { nonce: string; access: string } | null;
     root: Uint8Array;
     signature: Uint8Array;
     registeredAt: Date | null;
@@ -44,7 +49,18 @@ export const expiryOf = (capturedOn: number): Date => {
 /** Todo menos la firma, que es de quien lo emite. */
 export const newCertificate = async (
     resident: Resident,
-    { csv, holderKey, now, ...rest }: { csv: string; holderKey: Uint8Array; now: Date; organization: string; organism: string },
+    {
+        csv,
+        holder,
+        now,
+        ...rest
+    }: {
+        csv: string;
+        holder: { publicKey: Uint8Array; nonce: string };
+        now: Date;
+        organization: string;
+        organism: string;
+    },
 ): Promise<Omit<Certificate, 'signature'>> => {
     const capturedOn = dayOf(now);
     const fields = createFields({
@@ -54,7 +70,7 @@ export const newCertificate = async (
         address: resident.address,
         registered_since: resident.registeredSince,
         household: String(resident.household),
-        holder_key: fingerprintOf(holderKey),
+        holder_key: fingerprintOf(holder.publicKey),
         issued_on: String(capturedOn),
     });
     return {
@@ -63,6 +79,7 @@ export const newCertificate = async (
         capturedOn,
         expiresAt: expiryOf(capturedOn),
         fields,
+        holder: { nonce: holder.nonce, access: holderAccessOf(csv) },
         root: rootOf(fields),
         registeredAt: null,
     };

@@ -30,7 +30,7 @@ const sent: string[] = [];
 const errors: string[] = [];
 
 /** Sin navegador ni cartera: se identifica en Cl@ve y canjea la oferta como lo harían ellos. */
-const issue = async (idNumber: string) => {
+const issue = async (idNumber: string, seed = generateKeyPair().seed) => {
     const send = (url: string, fields: Record<string, string>) =>
         fetch(url, { method: 'POST', body: new URLSearchParams(fields), redirect: 'manual' });
     const started = await fetch(`${CLAVE_API}/start`, { method: 'POST' });
@@ -44,7 +44,18 @@ const issue = async (idNumber: string) => {
         body: JSON.stringify({ code: back.headers.get('location')!.split('#code=')[1] }),
     });
     const { offer } = (await response.json()) as { offer: unknown };
-    return claim(ISSUER_URL, readOffer(offer, ISSUER_URL)!, generateKeyPair());
+    return claim(ISSUER_URL, readOffer(offer, ISSUER_URL)!, seed);
+};
+
+/** El lote sale al arrancar el servidor, y tarda unos segundos en estar en la red. */
+const register = async () => {
+    await env.restartApi();
+    for (let i = 0; i < 40; i++) {
+        const [{ count }] = await env.query('SELECT count(*) FROM app_comun.certificate WHERE registered_at IS NULL');
+        if (count === '0') return;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    assert.fail('the certificates are not registered');
 };
 
 /** Que nada se salga, a lo ancho de un escritorio y de un móvil, en claro y en oscuro. */
@@ -55,7 +66,7 @@ const look = async (name: string) => {
         assert.ok(extra <= 0, `${name} is ${extra}px too wide at ${size.width}`);
         const text = await page.locator('body').innerText();
         assert.match(text, /sin validez legal/i, name);
-        if (name.startsWith('pedir')) assert.doesNotMatch(text, JARGON, name);
+        if (/^(pedir|demostrar)/.test(name)) assert.doesNotMatch(text, JARGON, name);
         if (!SHOTS) continue;
         for (const colorScheme of ['light', 'dark'] as const) {
             await page.emulateMedia({ colorScheme });
@@ -270,10 +281,123 @@ describe('pedir un certificado', () => {
         await look('pedir-actualizar');
         await page.getByRole('link', { name: 'Actualizar la cartera' }).click();
         await title('Instala la cartera');
-        await page.getByText('descarga antes su PDF').waitFor();
         await look('instalar-anterior');
         [page, previous] = [previous, page];
         assert.deepEqual(await env.query('SELECT count(*) FROM app_comun.certificate'), [{ count }]);
+    });
+
+    /** Lo que hace quien comprueba, en su navegador: sin cartera. */
+    const asVerifier = async (run: () => Promise<void>) => {
+        [page, previous] = [previous, page];
+        await run();
+        [page, previous] = [previous, page];
+    };
+    const createLink = async () => {
+        let link = '';
+        await asVerifier(async () => {
+            await page.goto('about:blank');
+            await page.goto(`${SITE}/verify`);
+            await button('Crear enlace').click();
+            await title('Envía este enlace a la persona');
+            link = await page.locator('main p.font-mono').innerText();
+        });
+        return link;
+    };
+    const present = async (code: string) => {
+        await page.getByLabel('Código de tu certificado').fill(code);
+        const opened = context.waitForEvent('page');
+        await button('Continuar').click();
+        const wallet = await opened;
+        await wallet.getByRole('heading', { name: '¿Demostrar que estás en el padrón de Madrid?' }).waitFor();
+        await title('Confírmalo en tu cartera');
+        return wallet;
+    };
+
+    step('demuestra que está en el padrón sin dar el DNI, y quien comprueba no sabe quién es', async () => {
+        const [worker] = context.serviceWorkers();
+        const seed = await worker.evaluate<number[]>('chrome.storage.local.get("seed").then(({ seed }) => seed)');
+        // El lote acaba de salir: el siguiente tarda un minuto.
+        await env.restartApi();
+        const { csv, fields } = await issue(ANA, new Uint8Array(seed));
+        const requests: string[] = [];
+        for (const one of [page, previous]) {
+            one.on('request', (request) => requests.push(`${request.url()} ${request.postData() ?? ''}`));
+        }
+
+        const link = await createLink();
+        await asVerifier(() => look('comprobar-enlace'));
+        await page.goto(link);
+        await look('demostrar');
+        await page.getByLabel('Código de tu certificado').fill('nada');
+        await button('Continuar').click();
+        await page.getByText('Ese código no está completo').waitFor();
+        let wallet = await present(csv);
+        await lookWallet(wallet, 'cartera-demostrar');
+        await look('demostrar-esperando');
+        await wallet.getByRole('button', { name: 'Rechazar' }).click();
+        await title('No se ha enviado nada');
+        await look('demostrar-rechazado');
+        await button('Volver').click();
+        wallet = await present(formatCsv(csv));
+        await wallet.getByRole('button', { name: 'Demostrar' }).click();
+        await title('Ya lo has demostrado');
+        await look('demostrar-hecho');
+
+        await asVerifier(async () => {
+            await title('En preparación');
+            await look('comprobar-enlace-preparacion');
+            await register();
+            await button('Volver a comprobar').click();
+            await title('Empadronamiento confirmado');
+            await look('comprobar-enlace-confirmado');
+            const seen = await page.locator('main').innerText();
+            assert.doesNotMatch(seen, /Ana|García|Calle/);
+            for (const secret of [ANA, csv, formatCsv(csv)]) assert.ok(!seen.includes(secret));
+        });
+        const all = requests.join('\n').replace(/#\S*/g, '');
+        const code = fields.find(({ key }) => key === 'dni_code')!.value;
+        for (const secret of [ANA, csv, formatCsv(csv), code]) assert.ok(!all.includes(secret), 'a secret left');
+    });
+
+    step('un enlace usado, el certificado de otra cartera o una respuesta alterada no valen', async () => {
+        const [worker] = context.serviceWorkers();
+        const seed = await worker.evaluate<number[]>('chrome.storage.local.get("seed").then(({ seed }) => seed)');
+        const [mine, other] = [(await issue(ANA, new Uint8Array(seed))).csv, (await issue(ANA)).csv];
+        await register();
+        const link = await createLink();
+        await page.goto('about:blank');
+        await page.goto(link);
+        let wallet = await present(other);
+        await wallet.getByRole('button', { name: 'Demostrar' }).click();
+        await title('Ese certificado no es de esta cartera');
+        await look('demostrar-otra-cartera');
+
+        await asVerifier(async () => {
+            await page.route('**/presentations/*', async (route) => {
+                const response = await route.fetch();
+                await route.fulfill({ response, body: (await response.text()).replace('Madrid', 'Getafe') });
+            });
+        });
+        await button('Volver a escribirlo').click();
+        wallet = await present(mine);
+        await wallet.getByRole('button', { name: 'Demostrar' }).click();
+        await title('Ya lo has demostrado');
+        await asVerifier(async () => {
+            await title('No se ha podido confirmar');
+            await look('comprobar-enlace-alterado');
+            await page.unroute('**/presentations/*');
+            await page.route('**/presentations/*', (route) => route.fulfill({ status: 410, json: {} }));
+            await button('Crear otro enlace').click();
+            await title('El enlace ha caducado');
+            await look('comprobar-enlace-caducado');
+            await page.unroute('**/presentations/*');
+        });
+
+        await page.reload();
+        await page.getByLabel('Código de tu certificado').fill(mine);
+        await button('Continuar').click();
+        await title('Este enlace ya no vale');
+        await look('demostrar-caducado');
     });
 });
 

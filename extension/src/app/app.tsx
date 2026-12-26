@@ -2,20 +2,22 @@ import { Badge, ButtonLink, Heading } from '@comun/ui/components';
 import { useEffect, useState } from 'react';
 import { REQUEST_URL } from '../config.js';
 import type { Pending } from '../messages.js';
-import { pendingOffer } from '../storage.js';
-import { Confirm } from './confirm.js';
+import { pendingRequest } from '../storage.js';
 import { Screen } from './pieces.js';
+import { Present } from './present.js';
+import { Receive } from './receive.js';
 
 export function App() {
-    const [offer, setOffer] = useState<Pending | null>();
+    const [pending, setPending] = useState<Pending | null>();
 
     useEffect(() => {
         // Solo la ventana que abre background.ts enseña la petición.
-        void (window.location.hash === '#receive' ? pendingOffer() : Promise.resolve(null)).then(setOffer);
+        void (window.location.hash === '#request' ? pendingRequest() : Promise.resolve(null)).then(setPending);
     }, []);
 
-    if (offer === undefined) return null;
-    return offer ? <Confirm offer={offer} /> : <Home />;
+    if (pending === undefined) return null;
+    if (!pending) return <Home />;
+    return pending.type === 'receive' ? <Receive pending={pending} /> : <Present pending={pending} />;
 }
 
 const Home = () => (

@@ -125,5 +125,13 @@ const ACCESS_PREFIX = utf8ToBytes('cracoa-comun:access:v1:');
 export const accessOf = (code: string): string =>
     bytesToHex(sha256(new Uint8Array([...ACCESS_PREFIX, ...utf8ToBytes(code)])));
 
+const HOLDER_ACCESS_PREFIX = utf8ToBytes('cracoa-comun:holder-access:v1:');
+
+/** Lo mismo, pero solo del CSV: con él la titular recupera el nonce con el que se pidió su certificado. */
+export const holderAccessOf = (csv: string): string =>
+    bytesToHex(sha256(new Uint8Array([...HOLDER_ACCESS_PREFIX, ...utf8ToBytes(csv)])));
+
 /** Lo que recibe quien comprueba un certificado, y nada más. */
 export const DISCLOSED_KEYS = ['municipality', 'dni_code'] as const satisfies readonly CertificateKey[];
+/** Lo que recibe si se lo demuestran sin dar el DNI. */
+export const PRESENTED_KEYS = ['municipality', 'holder_key'] as const satisfies readonly CertificateKey[];

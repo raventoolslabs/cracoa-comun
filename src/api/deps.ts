@@ -5,7 +5,7 @@ import { issuerUrlOf } from '@comun/core/issuance';
 import { AppDeps } from './http/hono-app.js';
 import { PublishAnnouncementsHandler } from '../app/use-cases/bulletin/publish-announcements.handler.js';
 import { RegisterCertificatesHandler } from '../app/use-cases/issuance/register-certificates.handler.js';
-import { APP_SLUG, Config, IDENTIFICATION_SECONDS, TOKEN_SECONDS } from '../app/config.js';
+import { APP_SLUG, Config, IDENTIFICATION_SECONDS, LINK_SECONDS, TOKEN_SECONDS } from '../app/config.js';
 import { BesuAdapter } from '../infrastructure/chain/besu.adapter.js';
 import { ClaveAdapter } from '../infrastructure/clave/clave.adapter.js';
 import { PgAnnouncementRepository } from '../infrastructure/db/repositories/announcement.repository.js';
@@ -60,6 +60,15 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
                       nonces: new MemoryOneTimeStore(TOKEN_SECONDS),
                   }
                 : null,
+        presentation: publicUrl
+            ? {
+                  organization: config.adminOrganization,
+                  issuerUrl: issuerUrlOf(publicUrl),
+                  certificates,
+                  links: new MemoryOneTimeStore(LINK_SECONDS),
+                  answers: new MemoryOneTimeStore(LINK_SECONDS),
+              }
+            : null,
         adminOrganization: config.adminOrganization,
         auth: cracoa.auth,
         mcpAuth: cracoa.mcpAuth,

@@ -1,6 +1,6 @@
 import { hexToBytes } from '@noble/hashes/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { DISCLOSED_KEYS, type Disclosure, rootFromDisclosure } from './disclosure.js';
+import { type Disclosure, rootFromDisclosure } from './disclosure.js';
 import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, ROOT_CONTEXT, verify } from './pqc.js';
 import { type CertificateInfo, isIssuedBy, readCertificate } from './x509.js';
 
@@ -91,8 +91,8 @@ export const checkAnnouncement = (evidence: AnnouncementEvidence): Failure | nul
 };
 
 export interface CertificateEvidence {
-    /** El del DNI o NIE con el CSV, calculado por quien comprueba. */
-    dniCode: string;
+    /** De quién tiene que ser, calculado por quien comprueba: el código del DNI o NIE con el CSV, o la huella de la clave. */
+    owner: { key: 'dni_code' | 'holder_key'; value: string };
     disclosures: readonly Disclosure[];
     /** La del organismo sobre la raíz. */
     signature: Uint8Array;
@@ -103,13 +103,13 @@ export interface CertificateEvidence {
     registrar: KeyOwner;
 }
 
-/** Los datos son del certificado registrado, el DNI o NIE es el suyo y lo firmó un organismo de confianza. */
+/** El municipio y el titular son los del certificado registrado, y lo firmó un organismo de confianza. */
 export const checkCertificate = (evidence: CertificateEvidence): Failure | null => {
-    const { dniCode, disclosures, signature, document, organism, authority, registrar } = evidence;
+    const { owner, disclosures, signature, document, organism, authority, registrar } = evidence;
     const root = bytes(document.contentHash);
-    const complete = DISCLOSED_KEYS.every((name, i) => disclosures[i]?.key === name);
+    const complete = ['municipality', owner.key].every((name, i) => disclosures[i]?.key === name);
     const proven = disclosures.every((item) => rootFromDisclosure(item)?.every((byte, i) => byte === root[i]));
-    if (!complete || !proven || disclosures.find(({ key }) => key === 'dni_code')?.value !== dniCode) return 'content';
+    if (!complete || !proven || disclosures[1].value !== owner.value) return 'content';
 
     const publicKey = trustedOrganismKey(organism, authority, registrar, document.registeredAt);
     if (!publicKey) return 'issuer';

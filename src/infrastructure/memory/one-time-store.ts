@@ -9,13 +9,13 @@ export class MemoryOneTimeStore<T> implements OneTimeStore<T> {
 
     constructor(private readonly seconds: number) {}
 
-    issue(value: T): string {
+    issue(value: T, code = randomBytes(32).toString('base64url')): string {
+        this.entries.delete(code);
         // Todos duran lo mismo: los primeros son los más antiguos.
-        for (const [code, { expiresAt }] of this.entries) {
+        for (const [first, { expiresAt }] of this.entries) {
             if (expiresAt > Date.now() && this.entries.size < MAX_ENTRIES) break;
-            this.entries.delete(code);
+            this.entries.delete(first);
         }
-        const code = randomBytes(32).toString('base64url');
         this.entries.set(code, { value, expiresAt: Date.now() + this.seconds * 1000 });
         return code;
     }
@@ -25,8 +25,12 @@ export class MemoryOneTimeStore<T> implements OneTimeStore<T> {
         return entry !== undefined && entry.expiresAt > Date.now();
     }
 
+    peek(code: string): T | null {
+        return this.has(code) ? this.entries.get(code)!.value : null;
+    }
+
     take(code: string): T | null {
-        const value = this.has(code) ? this.entries.get(code)!.value : null;
+        const value = this.peek(code);
         this.entries.delete(code);
         return value;
     }

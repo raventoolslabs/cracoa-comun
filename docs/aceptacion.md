@@ -42,3 +42,13 @@ el código salen del navegador ni quedan en los registros, y que nada se sale de
 | De quien se identifica no queda nada en los registros | Navegador: «ni el DNI ni el código…». `tests/clave.test.ts`: «lets in only the fictional residents, and writes nothing about anyone» |
 
 **A mano, en PRE:** la petición completa con el certificado de pruebas, y que reenviar la misma respuesta se rechaza.
+
+## Fase 6: firma y modo anónimo
+
+| Criterio | Dónde se comprueba |
+|---|---|
+| Ana demuestra ser la titular sin dar su DNI | Navegador: «demuestra que está en el padrón sin dar el DNI…» |
+| Quien comprueba no recibe el DNI, el nombre ni el código | El mismo paso. `tests/presentation.test.ts`: «gives the municipality to who asked, and nothing that says who it is» |
+| Se rechaza un reto repetido, ajeno o caducado, y otra cartera | Navegador: «un enlace usado…». `tests/presentation.test.ts` |
+| Dos certificados de la misma cartera llevan claves distintas | `tests/issuer.test.ts`: «uses another key for each certificate, that it can work out again» |
+| Una respuesta que el servidor altera se rechaza | Navegador: «un enlace usado, el certificado de otra cartera o una respuesta alterada no valen» |

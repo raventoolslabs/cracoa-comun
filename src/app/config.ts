@@ -66,5 +66,8 @@ export const APP_NAME = 'Cracoa Común';
 /** Lo que duran la oferta, el token y el nonce al pedir un certificado. */
 export const TOKEN_SECONDS = 300;
 
+/** Lo que vale un enlace para demostrar un certificado sin dar el DNI. */
+export const LINK_SECONDS = 600;
+
 /** Lo que tiene una persona para identificarse en Cl@ve y volver. */
 export const IDENTIFICATION_SECONDS = 600;

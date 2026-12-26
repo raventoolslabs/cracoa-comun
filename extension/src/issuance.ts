@@ -1,6 +1,7 @@
 import { parseCsv } from '@comun/core/csv';
 import { CERTIFICATE_KEYS, type CertificateKey, type Field, rootOf } from '@comun/core/disclosure';
 import {
+    certificateKeys,
     CONFIGURATION_ID,
     createProof,
     type Credential,
@@ -50,7 +51,7 @@ const isMine = (credential: Credential, { publicKey }: Pick<KeyPair, 'publicKey'
 };
 
 /** Canjea la oferta por el certificado, con OpenID4VCI 1.0. */
-export const claim = async (issuer: string, code: string, keys: KeyPair): Promise<Credential> => {
+export const claim = async (issuer: string, code: string, seed: Uint8Array): Promise<Credential> => {
     const [about, server] = await Promise.all([
         metadata(issuer, 'openid-credential-issuer'),
         metadata(issuer, 'oauth-authorization-server'),
@@ -66,6 +67,7 @@ export const claim = async (issuer: string, code: string, keys: KeyPair): Promis
         body: new URLSearchParams({ grant_type: PRE_AUTHORIZED_CODE, 'pre-authorized_code': code }),
     });
     const { c_nonce } = await request(nonceUrl, { method: 'POST' });
+    const keys = certificateKeys(seed, c_nonce);
     const { credentials } = await request(credentialUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access_token}` },

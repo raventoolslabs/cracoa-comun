@@ -112,8 +112,6 @@ export function WalletInstall() {
                 <p className="mt-1.5">
                     No se actualiza sola. Descárgala otra vez, sustituye el contenido de la carpeta y pulsa el botón de
                     recargar de la cartera en la página de extensiones. Tu identidad se conserva.
-                    {wallet === 'outdated' &&
-                        ' La nueva ya no enseña los certificados que guardaste: descarga antes su PDF desde la cartera.'}
                 </p>
             </div>
         </>

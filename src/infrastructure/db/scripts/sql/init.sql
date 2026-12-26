@@ -53,5 +53,10 @@ CREATE TABLE IF NOT EXISTS app_comun.certificate (
     registered_at TIMESTAMPTZ
 );
 
+-- Para demostrarlo sin dar el DNI: el nonce con el que se pidió, que solo se da a quien sabe el CSV. Vacíos en los antiguos.
+ALTER TABLE app_comun.certificate
+    ADD COLUMN IF NOT EXISTS holder_nonce VARCHAR(100),
+    ADD COLUMN IF NOT EXISTS holder_access CHAR(64);
+
 CREATE INDEX IF NOT EXISTS idx_certificate_unregistered
     ON app_comun.certificate (organization, document_id) WHERE registered_at IS NULL;
