@@ -1,6 +1,6 @@
 # Formato de las firmas (v1)
 
-Lo implementa `@comun/core`: `cms`, `timestamp`, `signing` y, para decidir si son de fiar, `trust`. Todo es estándar, y OpenSSL 3.5 lo valida
+Lo implementa `@comun/core`: `cms`, `timestamp`, `signing`, `pdf-signature` y, para decidir si son de fiar, `trust`. Todo es estándar, y OpenSSL 3.5 lo valida
 sin nuestro código. Es un laboratorio: **no son firmas ni sellos cualificados**.
 
 ## CMS
@@ -14,6 +14,9 @@ Una firma es un `SignedData` (RFC 5652) con ML-DSA-65 sin contexto (RFC 9882) y 
 | Certificado | El de quien firma, dentro. El de la entidad que lo certifica sale del registro |
 
 Al leerla se vuelve a construir con sus datos y tiene que dar los mismos bytes: otra codificación de lo mismo se rechaza.
+
+Lo firmado va dentro, o aparte si es un documento. El sello de tiempo, si lo lleva, es un atributo sin firmar
+(`signatureTimeStampToken`), porque se pone después.
 
 ## Certificado de una persona
 
@@ -44,6 +47,31 @@ Quien tiene el X.509, que va dentro de cada documento firmado, llega a la entrad
 
 **En la cartera**, la semilla de la clave se guarda cifrada con AES-256-GCM. La clave de cifrado sale de la contraseña, de 10 caracteres o
 más, con Argon2id (3 pasadas, 64 MiB). Protege lo guardado, no un ordenador ya infectado.
+
+## PDF firmado
+
+Una firma PAdES con sello de tiempo: el CMS va dentro del PDF, con `SubFilter` `ETSI.CAdES.detached`. Lo prepara la cartera
+(`extension/src/pdf.ts`, con `pdf-lib`), que añade antes la hoja de firma. La fecha de esa hoja es la del ordenador; la que cuenta es la
+del sello.
+
+- **Lo firmado**: el fichero entero menos el hueco de la firma. `ByteRange` empieza en 0, acaba en el último byte y solo hay uno.
+- **El hueco**: 24 000 bytes en hexadecimal. Lleva el CMS en minúsculas y ceros hasta el final.
+- **La marca**: `/ComunSignature 1` en el diccionario de la firma. Distingue una firma de aquí estropeada de la de otro programa.
+
+**Comprobarlo** (`readPdfSignature` y `checkSignature`), en el navegador y sin enviar el fichero:
+
+1. El resumen es el del fichero, y el hueco es exactamente como se escribiría aquí. Cambiar, añadir o quitar un byte se nota.
+2. El sello es de esa firma y lo puso un organismo del registro con una clave en vigor.
+3. El certificado lo emitió una entidad aceptada, y su raíz es la que está en la red.
+4. La hora del sello es anterior a la anulación y está dentro del año del certificado. Lo que se firmó antes de anularla sigue valiendo.
+
+**Límites:**
+
+- **Los lectores de PDF** aún no conocen ML-DSA: enseñan que hay una firma, pero no la validan. OpenSSL 3.5 sí.
+- **El sello se puede cambiar por otro posterior** de la misma firma: no está firmado por la persona. No sirve para adelantar la fecha.
+- **La anulación lleva la hora de la red y el sello, la del servidor.** Si no coinciden, lo firmado en esos segundos puede quedar al otro
+  lado.
+- **Una firma por documento.** No se firman PDF con contraseña, ya firmados ni de más de 20 MB.
 
 ## Sello de tiempo
 

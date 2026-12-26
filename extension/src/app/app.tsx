@@ -5,6 +5,7 @@ import { CreateSignature } from './create-signature.js';
 import { Home } from './home.js';
 import { Present } from './present.js';
 import { Receive } from './receive.js';
+import { Sign } from './sign.js';
 
 export function App() {
     const [pending, setPending] = useState<Pending | null>();
@@ -14,6 +15,8 @@ export function App() {
         void (window.location.hash === '#request' ? pendingRequest() : Promise.resolve(null)).then(setPending);
     }, []);
 
+    // En su propia pestaña.
+    if (window.location.hash === '#sign') return <Sign />;
     if (pending === undefined) return null;
     if (!pending) return <Home />;
     switch (pending.type) {

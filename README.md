@@ -230,6 +230,16 @@ página se anula, también sin la cartera. El formato está en [docs/firma.md](d
 - **Qué se guarda:** el DNI o NIE, la raíz y las fechas (`app_comun.signing_certificate`). El DNI hace falta para anularla.
 - **La red:** solo la raíz, en el mismo lote que los certificados. Hasta entonces, cerca de un minuto, no se puede comprobar.
 
+## Fase 6: firmar y comprobar un PDF
+
+La persona firma desde la cartera, en su propia pestaña: elige el PDF, escribe la contraseña y descarga una copia firmada, con una hoja más.
+Cualquiera la comprueba en `/comun/public/verify`. El documento no sale del navegador en ninguno de los dos casos; al servicio de fecha solo
+va la huella de la firma. El formato está en [docs/firma.md](docs/firma.md).
+
+- **Antes de firmar**, la cartera mira en la red si la firma sigue activa. Si se ha anulado, la olvida.
+- **Para probar todos los bytes**, no una muestra: `EVERY_BYTE=0/4 npx tsx --test tests/pdf-signature.test.ts`, y lo mismo con `1/4`, `2/4`
+  y `3/4` en otros procesos. Tarda unos minutos.
+
 ## Fase 6: servicio de fecha
 
 Un organismo simulado pone la hora a las firmas (sello de tiempo, RFC 3161, con ML-DSA-65). Solo recibe la huella de cada firma. El
@@ -277,7 +287,7 @@ una conexión, responde 429.
 
 ## Aceptación (`e2e/`)
 
-`pnpm e2e` recorre la primera entrega y la fase 5 en un navegador, con el backend, la web y la cartera de verdad. Cada criterio y lo que lo
+`pnpm e2e` recorre la primera entrega y las fases 5 y 6 en un navegador, con el backend, la web y la cartera de verdad. Cada criterio y lo que lo
 comprueba están en [docs/aceptacion.md](docs/aceptacion.md).
 
 - **No toca ninguna red ni base de datos que ya exista:** arranca Anvil, un Postgres en Docker y un Cracoa y un Cl@ve simulados en los

@@ -25,6 +25,10 @@ export const signingEntry = (certificate: Uint8Array): { documentId: string; roo
     };
 };
 
+/** Si acaba de emitirse y aún puede no estar en la red. Pasado ese rato, si no está es que se anuló antes de llegar. */
+export const mayBeOnItsWay = ({ notBefore }: { notBefore: Date }, now = new Date()): boolean =>
+    now.getTime() - notBefore.getTime() < 3_600_000;
+
 export const MIN_PASSWORD = 10;
 
 /** Una clave cifrada con una contraseña. En listas de números, que es lo que guarda chrome.storage. */

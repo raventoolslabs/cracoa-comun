@@ -1,20 +1,12 @@
-import { type PersonCertificateInfo, readPersonCertificate } from '@comun/core/x509';
 import { Badge, ButtonLink } from '@comun/ui/components';
-import { useEffect, useState } from 'react';
 import { REQUEST_URL, SIGNATURE_URL } from '../config.js';
-import { storedSignature } from '../storage.js';
 import { Screen } from './pieces.js';
+import { useSignature } from './use-signature.js';
 
 const longDay = (date: Date): string => date.toLocaleDateString('es', { dateStyle: 'long', timeZone: 'Europe/Madrid' });
 
 export function Home() {
-    const [signature, setSignature] = useState<PersonCertificateInfo | null>();
-    useEffect(() => {
-        void storedSignature().then((stored) => {
-            const info = stored && readPersonCertificate(new Uint8Array(stored.certificate));
-            setSignature(info && info.notAfter > new Date() ? info : null);
-        });
-    }, []);
+    const signature = useSignature();
     if (signature === undefined) return null;
 
     const Title = signature ? 'h2' : 'h1';
@@ -22,18 +14,23 @@ export function Home() {
         <Screen title="Mi cartera">
             <div className="flex flex-col gap-3.5">
                 {signature && (
-                    <section className="flex items-center gap-3.5 rounded-[14px] border border-line bg-surface p-4">
-                        <Badge tone="brand" icon="check" />
-                        <div className="min-w-0">
-                            <p className="text-[13px] text-ink-mute">Tu firma</p>
-                            <h1 className="mt-0.5 text-[17px] font-semibold tracking-tight">
-                                {signature.subject.name}
-                            </h1>
-                            {/* Caduca al empezar un día: el último que vale es el anterior. */}
-                            <p className="mt-0.5 text-[13.5px] text-ink-soft">
-                                Vale hasta el {longDay(new Date(signature.notAfter.getTime() - 1))}
-                            </p>
+                    <section className="rounded-[14px] border border-line bg-surface p-4">
+                        <div className="flex items-center gap-3.5">
+                            <Badge tone="brand" icon="check" />
+                            <div className="min-w-0">
+                                <p className="text-[13px] text-ink-mute">Tu firma</p>
+                                <h1 className="mt-0.5 text-[17px] font-semibold tracking-tight">
+                                    {signature.info.subject.name}
+                                </h1>
+                                {/* Caduca al empezar un día: el último que vale es el anterior. */}
+                                <p className="mt-0.5 text-[13.5px] text-ink-soft">
+                                    Vale hasta el {longDay(new Date(signature.info.notAfter.getTime() - 1))}
+                                </p>
+                            </div>
                         </div>
+                        <ButtonLink variant="primary" href="#sign" target="_blank" className="mt-4 h-11 w-full">
+                            Firmar un PDF
+                        </ButtonLink>
                     </section>
                 )}
                 <section className="rounded-[14px] border border-line p-4">

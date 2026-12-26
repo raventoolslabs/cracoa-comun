@@ -2,11 +2,10 @@
 
 import type { Receipt } from '@comun/core/issuance';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Button } from '@comun/ui/components';
+import { Button, Outcome, type OutcomeProps } from '@comun/ui/components';
 import { identify, type Identified, identifiedBy, useWallet } from '../../../lib/wallet';
 import { Delivered, download } from './delivered';
 import { IDENTIFICATION, Identify, IdentifyAgain, Person, returnFromClave, Steps } from '../identification';
-import { Outcome, type OutcomeProps } from '../outcome';
 import { WalletNeeded } from '../wallet-needed';
 
 /** `start`: hay que identificarse. `identified`: ya se sabe quién es. */

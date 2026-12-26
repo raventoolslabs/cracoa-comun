@@ -2,11 +2,10 @@
 
 import type { Created } from '@comun/core/issuance';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Button, Modal, ModalFooter } from '@comun/ui/components';
+import { Button, Modal, ModalFooter, Outcome, type OutcomeProps } from '@comun/ui/components';
 import { longDay } from '../../../lib/format';
 import { identify, openSignature, type OpenedSignature, revokeSignature, useWallet } from '../../../lib/wallet';
 import { IDENTIFICATION, Identify, IdentifyAgain, Person, returnFromClave, Steps } from '../identification';
-import { Outcome, type OutcomeProps } from '../outcome';
 import { WalletNeeded } from '../wallet-needed';
 
 type State = 'start' | 'identified' | keyof typeof IDENTIFICATION | 'waiting' | 'revoked' | Created;

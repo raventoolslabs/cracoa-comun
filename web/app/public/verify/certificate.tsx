@@ -1,10 +1,9 @@
 import { type FormEvent, useState } from 'react';
 import { formatCsv } from '@comun/core/csv';
 import { parseIdNumber } from '@comun/core/disclosure';
-import { Alert, Badge, Button, Field, Heading } from '@comun/ui/components';
+import { Alert, Badge, Button, Field, Heading, Outcome, type OutcomeProps } from '@comun/ui/components';
 import { day, shortName, withArticle } from '../../../lib/format';
 import { type CertificateVerification, verifyCertificate } from '../../../lib/verify-certificate';
-import { Outcome, type OutcomeProps } from '../outcome';
 import { Check, Facts } from './checks';
 import { Residence } from './residence';
 

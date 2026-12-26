@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Badge, Button, Heading } from '@comun/ui/components';
+import { Badge, Button, Heading, Outcome, type OutcomeProps } from '@comun/ui/components';
 import { longDay, shortName, time, withArticle } from '../../../lib/format';
 import {
     type Answer,
@@ -10,7 +10,6 @@ import {
     waitForAnswer,
 } from '../../../lib/presentation';
 import type { Confirmed } from '../../../lib/verify-certificate';
-import { Outcome, type OutcomeProps } from '../outcome';
 import { Check, Facts } from './checks';
 
 type Result = PresentationVerification | { status: 'expired' } | { status: 'unavailable' };

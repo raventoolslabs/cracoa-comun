@@ -2,8 +2,10 @@ import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { type Disclosure, rootFromDisclosure } from './disclosure.js';
 import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, ROOT_CONTEXT, verify } from './pqc.js';
+import type { PdfSignature } from './pdf-signature.js';
+import { signingEntry } from './signing.js';
 import { readTimestamp } from './timestamp.js';
-import { type CertificateInfo, isIssuedBy, readCertificate } from './x509.js';
+import { type CertificateInfo, isIssuedBy, type Person, readCertificate, readPersonCertificate } from './x509.js';
 
 // Las comprobaciones que hace quien verifica, con lo que da la red. El contrato solo controla quién escribe: que las firmas
 // valgan se decide aquí.
@@ -133,6 +135,43 @@ export const checkCertificate = (evidence: CertificateEvidence): Failure | null 
     const publicKey = trustedOrganismKey(organism, authority, registrar, document.registeredAt);
     if (!publicKey) return 'issuer';
     return verify(signature, root, publicKey, ROOT_CONTEXT) ? null : 'signature';
+};
+
+export interface SignatureEvidence extends PdfSignature {
+    /** Lo que dice DocumentRegistry del certificado de quien firma. */
+    document: { contentHash: Hex; registeredAt: bigint; expiresAt: bigint; revokedAt: bigint };
+    /** Quien lo registró, que es quien puede anularlo. */
+    organism: KeyOwner;
+    /** Quien lo emitió, que certifica también a ese organismo. */
+    authority: KeyOwner;
+    /** Quien puso la fecha, y quien lo certifica. */
+    tsa: KeyOwner;
+    tsaAuthority: KeyOwner;
+    registrar: KeyOwner;
+}
+
+/**
+ * Quién firmó y cuándo, si su firma estaba activa entonces. `untrusted`: nadie de confianza responde de la persona o de la
+ * fecha. `inactive`: se firmó con ella anulada o caducada.
+ */
+export const checkSignature = (
+    evidence: SignatureEvidence,
+): { person: Person; time: Date } | 'untrusted' | 'inactive' => {
+    const { certificate, signature, timestamp, document, organism, authority, tsa, tsaAuthority, registrar } = evidence;
+    const time = trustedTime(timestamp, signature, { tsa, authority: tsaAuthority, registrar });
+    const info = readPersonCertificate(certificate);
+    const entry = signingEntry(certificate);
+    const issuer = acceptedAuthorityKey(authority, registrar, document.registeredAt);
+    if (!time || !info || !entry || !issuer) return 'untrusted';
+
+    const registered = bytesToHex(entry.root) === document.contentHash.slice(2).toLowerCase();
+    const responsible = trustedOrganismKey(organism, authority, registrar, document.registeredAt);
+    if (!registered || !responsible || !isIssuedBy(certificate, issuer.certificate)) return 'untrusted';
+
+    const at = BigInt(time.getTime() / 1000);
+    const active = info.notBefore <= time && at < document.expiresAt && time < info.notAfter;
+    if (!active || (document.revokedAt !== 0n && at >= document.revokedAt)) return 'inactive';
+    return { person: info.subject, time };
 };
 
 // --- El contenido de un anuncio, dentro de su PDF ---

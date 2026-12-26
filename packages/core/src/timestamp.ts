@@ -43,7 +43,7 @@ export const readTimestamp = (
     signature: Uint8Array,
 ): { time: Date; certificate: Uint8Array } | null => {
     const cms = readCms(token);
-    if (cms?.type !== TST_INFO) return null;
+    if (cms?.type !== TST_INFO || !cms.content || cms.timestamp) return null;
     try {
         const { genTime, serialNumber: serial } = AsnConvert.parse(cms.content, TSTInfo);
         // Como en cms.ts: solo se acepta lo que se escribiría aquí.

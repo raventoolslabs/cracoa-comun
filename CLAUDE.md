@@ -43,7 +43,7 @@ ficticias, autoridades simuladas, «PRUEBA, SIN VALIDEZ LEGAL» siempre a la vis
 - **Zonas**: la administración (organismos, claves, entidades certificadoras, boletín) va en `/comun` con sesión de
   Cracoa; la zona pública (verificador, boletín, registro, emisión con Cl@ve de pruebas) en su
   propio dominio (`COMUN_PUBLIC_URL`), sin sesión. La wallet es una extensión de navegador (`extension/`).
-- **Piezas**: `@comun/core` (TS puro: ML-DSA, árbol de datos, CSV) lo comparten backend, web y extensión;
+- **Piezas**: `@comun/core` (TS puro: ML-DSA, árbol de datos, CSV, firma de PDF) lo comparten backend, web y extensión;
   `@comun/ui` (tokens de Cracoa y piezas) la web y la extensión; `contracts/` (Foundry), `network/` (Besu QBFT) y
   `stark/` (RISC Zero) van fuera del workspace de pnpm.
 - **Formato del árbol**: [docs/formato-arbol.md](docs/formato-arbol.md). Lo implementan igual `stark/` y `@comun/core`.
