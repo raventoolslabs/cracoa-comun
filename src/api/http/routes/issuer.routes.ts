@@ -1,4 +1,10 @@
-import { CONFIGURATION_ID, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
+import {
+    CONFIGURATION_ID,
+    type Credential,
+    PRE_AUTHORIZED_CODE,
+    SIGNATURE_ID,
+    type SignatureCredential,
+} from '@comun/core/issuance';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { getCookie } from 'hono/cookie';
@@ -7,11 +13,16 @@ import { BROWSER_COOKIE } from './clave.routes.js';
 import { CreateOfferHandler } from '../../../app/use-cases/issuance/create-offer.handler.js';
 import { IssueCertificateHandler } from '../../../app/use-cases/issuance/issue-certificate.handler.js';
 import type { IssuanceDeps } from '../../../app/use-cases/issuance/issuer.js';
+import { IssueSignatureHandler } from '../../../app/use-cases/signature/issue-signature.handler.js';
+import { OpenSignatureHandler } from '../../../app/use-cases/signature/open-signature.handler.js';
+import { RevokeSignatureHandler } from '../../../app/use-cases/signature/revoke-signature.handler.js';
+import type { Resident } from '../../../domain/entities/certificate.js';
+import { isoDay } from '../../../domain/entities/announcement.js';
 import { IssuanceError, ValidationError } from '../../../domain/errors.js';
 import { TOKEN_SECONDS } from '../../../app/config.js';
 
-const offerBody = z.object({ code: z.string().max(100) });
-// Sin credential_identifier: solo hay un tipo de certificado, y se pide por su configuración.
+const codeBody = z.object({ code: z.string().max(100) });
+// Sin credential_identifier: hay un certificado por configuración.
 const credentialBody = z.object({
     credential_configuration_id: z.string(),
     proofs: z.object({ jwt: z.array(z.string()).length(1) }),
@@ -20,6 +31,19 @@ const credentialBody = z.object({
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
 
 const json = (c: Context) => c.req.json().catch(() => null);
+
+/** El código de quien se ha identificado y el secreto de su navegador. */
+const identityIn = async (c: Context): Promise<[string, string | undefined]> => {
+    const body = codeBody.safeParse(await json(c));
+    if (!body.success) throw new ValidationError('Falta el código.');
+    return [body.data.code, getCookie(c, BROWSER_COOKIE)];
+};
+const personOf = ({ idNumber, name }: Resident) => ({ idNumber, name });
+
+const BINDING = {
+    cryptographic_binding_methods_supported: ['jwk'],
+    proof_types_supported: { jwt: { proof_signing_alg_values_supported: ['ML-DSA-65'] } },
+};
 
 /**
  * El emisor, con lo mínimo de OpenID4VCI 1.0: código pre-autorizado, nonce y entrega inmediata. Sus metadatos se piden en
@@ -39,6 +63,9 @@ export const issuerRoutes = (deps: IssuanceDeps | null) => {
     const { issuerUrl, offers, tokens, nonces } = deps;
     const createOffer = new CreateOfferHandler(deps);
     const issue = new IssueCertificateHandler(deps);
+    const openSignature = new OpenSignatureHandler(deps);
+    const issueSignature = new IssueSignatureHandler(deps);
+    const revokeSignature = new RevokeSignatureHandler(deps);
 
     return routes
         .get('/openid-credential-issuer', (c) =>
@@ -50,11 +77,16 @@ export const issuerRoutes = (deps: IssuanceDeps | null) => {
                     [CONFIGURATION_ID]: {
                         // Propio: docs/formato-arbol.md.
                         format: 'comun-tree',
-                        cryptographic_binding_methods_supported: ['jwk'],
-                        proof_types_supported: { jwt: { proof_signing_alg_values_supported: ['ML-DSA-65'] } },
+                        ...BINDING,
                         credential_metadata: {
                             display: [{ name: 'Certificado de empadronamiento', locale: 'es' }],
                         },
+                    },
+                    [SIGNATURE_ID]: {
+                        // Propio también: docs/firma.md.
+                        format: 'comun-x509',
+                        ...BINDING,
+                        credential_metadata: { display: [{ name: 'Certificado de firma', locale: 'es' }] },
                     },
                 },
             }),
@@ -70,10 +102,20 @@ export const issuerRoutes = (deps: IssuanceDeps | null) => {
             }),
         )
         .post('/offers', async (c) => {
-            const body = offerBody.safeParse(await json(c));
-            if (!body.success) throw new ValidationError('Falta el código.');
-            const { resident, offer } = await createOffer.execute(body.data.code, getCookie(c, BROWSER_COOKIE));
-            return c.json({ offer, resident: { idNumber: resident.idNumber, name: resident.name } }, 201);
+            const { resident, offer } = await createOffer.execute(...(await identityIn(c)));
+            return c.json({ offer, resident: personOf(resident) }, 201);
+        })
+        .post('/signatures', async (c) => {
+            const { resident, current, offer, revocation } = await openSignature.execute(...(await identityIn(c)));
+            const signature = current && {
+                since: isoDay(current.capturedOn),
+                expires_at: current.expiresAt.getTime() / 1000,
+            };
+            return c.json({ resident: personOf(resident), signature, offer, revocation }, 201);
+        })
+        .post('/signatures/revocation', async (c) => {
+            await revokeSignature.execute(...(await identityIn(c)));
+            return c.json({ revoked: true });
         })
         .post('/token', async (c) => {
             const form = await c.req.parseBody().catch(() => null);
@@ -82,10 +124,10 @@ export const issuerRoutes = (deps: IssuanceDeps | null) => {
             const code = form['pre-authorized_code'];
             if (typeof code !== 'string') throw new IssuanceError('invalid_request');
 
-            const idNumber = offers.take(code);
-            if (!idNumber) throw new IssuanceError('invalid_grant');
+            const grant = offers.take(code);
+            if (!grant) throw new IssuanceError('invalid_grant');
             return c.json({
-                access_token: tokens.issue(idNumber),
+                access_token: tokens.issue(grant),
                 token_type: 'Bearer',
                 expires_in: TOKEN_SECONDS,
             });
@@ -97,11 +139,16 @@ export const issuerRoutes = (deps: IssuanceDeps | null) => {
             const body = credentialBody.safeParse(await json(c));
             if (!body.success) throw new IssuanceError('invalid_credential_request');
             const { credential_configuration_id, proofs } = body.data;
+            const request = { token, proof: proofs.jwt[0] };
+            if (credential_configuration_id === SIGNATURE_ID) {
+                const credential: SignatureCredential = { certificate: base64(await issueSignature.execute(request)) };
+                return c.json({ credentials: [{ credential }] });
+            }
             if (credential_configuration_id !== CONFIGURATION_ID) {
                 throw new IssuanceError('unknown_credential_configuration');
             }
 
-            const { certificate, organism, csv, pdf } = await issue.execute({ token, proof: proofs.jwt[0] });
+            const { certificate, organism, csv, pdf } = await issue.execute(request);
             const credential: Credential = {
                 csv,
                 organism,

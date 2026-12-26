@@ -7,15 +7,17 @@ import {
     type Credential,
     type CredentialOffer,
     PRE_AUTHORIZED_CODE,
+    SIGNATURE_ID,
+    type SignatureCredential,
 } from '@comun/core/issuance';
 import type { KeyPair } from '@comun/core/pqc';
-import { fingerprintOf } from '@comun/core/x509';
+import { fingerprintOf, readPersonCertificate } from '@comun/core/x509';
 
-/** El código de la oferta; null si no es de este emisor o no es de un certificado que se sepa pedir. */
-export const readOffer = (value: unknown, issuer: string): string | null => {
+/** El código de la oferta; null si no es de este emisor o no es de ese certificado. */
+export const readOffer = (value: unknown, issuer: string, configuration = CONFIGURATION_ID): string | null => {
     const offer = value as Partial<CredentialOffer> | null;
     const code = offer?.grants?.[PRE_AUTHORIZED_CODE]?.['pre-authorized_code'];
-    const known = offer?.credential_issuer === issuer && offer.credential_configuration_ids?.[0] === CONFIGURATION_ID;
+    const known = offer?.credential_issuer === issuer && offer.credential_configuration_ids?.[0] === configuration;
     return known && typeof code === 'string' && code.length <= 200 ? code : null;
 };
 
@@ -50,8 +52,13 @@ const isMine = (credential: Credential, { publicKey }: Pick<KeyPair, 'publicKey'
     );
 };
 
-/** Canjea la oferta por el certificado, con OpenID4VCI 1.0. */
-export const claim = async (issuer: string, code: string, seed: Uint8Array): Promise<Credential> => {
+/** Canjea la oferta por el certificado, con OpenID4VCI 1.0. `keysOf`, la clave que se prueba, según el nonce. */
+const redeem = async <T>(
+    issuer: string,
+    code: string,
+    configuration: string,
+    keysOf: (nonce: string) => Pick<KeyPair, 'publicKey' | 'secretKey'>,
+): Promise<T> => {
     const [about, server] = await Promise.all([
         metadata(issuer, 'openid-credential-issuer'),
         metadata(issuer, 'oauth-authorization-server'),
@@ -67,16 +74,36 @@ export const claim = async (issuer: string, code: string, seed: Uint8Array): Pro
         body: new URLSearchParams({ grant_type: PRE_AUTHORIZED_CODE, 'pre-authorized_code': code }),
     });
     const { c_nonce } = await request(nonceUrl, { method: 'POST' });
-    const keys = certificateKeys(seed, c_nonce);
     const { credentials } = await request(credentialUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access_token}` },
         body: JSON.stringify({
-            credential_configuration_id: CONFIGURATION_ID,
-            proofs: { jwt: [createProof(keys, { issuer, nonce: c_nonce })] },
+            credential_configuration_id: configuration,
+            proofs: { jwt: [createProof(keysOf(c_nonce), { issuer, nonce: c_nonce })] },
         }),
     });
-    const credential: Credential = credentials[0].credential;
-    if (!isMine(credential, keys)) throw new Error('This certificate is not for this wallet');
+    return credentials[0].credential;
+};
+
+export const claim = async (issuer: string, code: string, seed: Uint8Array): Promise<Credential> => {
+    let keys: KeyPair | undefined;
+    const credential = await redeem<Credential>(
+        issuer,
+        code,
+        CONFIGURATION_ID,
+        (nonce) => (keys = certificateKeys(seed, nonce)),
+    );
+    if (!isMine(credential, keys!)) throw new Error('This certificate is not for this wallet');
     return credential;
+};
+
+/** El X.509 de la clave de firma. */
+export const claimSignature = async (issuer: string, code: string, keys: KeyPair): Promise<Uint8Array> => {
+    const { certificate } = await redeem<SignatureCredential>(issuer, code, SIGNATURE_ID, () => keys);
+    const der = Uint8Array.from(atob(certificate), (char) => char.charCodeAt(0));
+    const info = readPersonCertificate(der);
+    if (!info || fingerprintOf(info.publicKey) !== fingerprintOf(keys.publicKey)) {
+        throw new Error('This certificate is not for this wallet');
+    }
+    return der;
 };

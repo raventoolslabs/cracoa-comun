@@ -1,17 +1,16 @@
 'use client';
 
 import type { Receipt } from '@comun/core/issuance';
-import Image from 'next/image';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Badge, Button } from '@comun/ui/components';
+import { Button } from '@comun/ui/components';
 import { identify, type Identified, identifiedBy, useWallet } from '../../../lib/wallet';
-import clave from './clave.png';
 import { Delivered, download } from './delivered';
+import { IDENTIFICATION, Identify, IdentifyAgain, Person, returnFromClave, Steps } from '../identification';
 import { Outcome, type OutcomeProps } from '../outcome';
 import { WalletNeeded } from '../wallet-needed';
 
 /** `start`: hay que identificarse. `identified`: ya se sabe quién es. */
-type State = 'start' | 'checking' | 'identified' | 'unidentified' | 'unknown' | 'unavailable' | 'waiting' | Receipt;
+type State = 'start' | 'identified' | keyof typeof IDENTIFICATION | 'waiting' | Receipt;
 
 export function CertificateRequest() {
     // Se supone que está para no enseñar un aviso que desaparece.
@@ -21,16 +20,12 @@ export function CertificateRequest() {
     // Lo que conteste una petición cancelada ya no cuenta.
     const current = useRef(0);
 
-    // La vuelta de Cl@ve.
     useEffect(() => {
-        const result = new URLSearchParams(window.location.hash.slice(1));
-        const [code, error] = [result.get('code'), result.get('error')];
-        if (!code && !error) return;
-        // El código solo vale una vez: al recargar se empieza de nuevo.
-        window.history.replaceState(null, '', window.location.pathname);
-        if (!code) return setState(error === 'unknown' ? 'unknown' : 'unidentified');
+        const result = returnFromClave();
+        if (!result) return;
+        if (typeof result === 'string') return setState(result);
         setState('checking');
-        identifiedBy(code).then(
+        identifiedBy(result.code).then(
             (found) => {
                 setIdentified(found);
                 setState(found ? 'identified' : 'unidentified');
@@ -40,7 +35,7 @@ export function CertificateRequest() {
     }, []);
 
     const start = () => {
-        identify().catch(() => setState('unavailable'));
+        identify('certificate').catch(() => setState('unavailable'));
     };
     const request = async () => {
         const attempt = ++current.current;
@@ -82,9 +77,16 @@ export function CertificateRequest() {
 
             <section className="mt-7 max-w-[620px] rounded-[14px] border border-line bg-surface p-[18px] sm:p-[22px]">
                 {state === 'identified' ? (
-                    <Person identified={identified!} onRequest={request} onAnother={goTo('start')} />
+                    <Person resident={identified!.resident}>
+                        <Button variant="primary" onClick={request}>
+                            Pedir certificado
+                        </Button>
+                        <Button onClick={goTo('start')}>No soy yo</Button>
+                    </Person>
                 ) : (
-                    <Identify onStart={start} />
+                    <Identify onStart={start}>
+                        Usamos el entorno de pruebas de Cl@ve. Tu navegador te pedirá que elijas un certificado.
+                    </Identify>
                 )}
             </section>
 
@@ -95,80 +97,12 @@ export function CertificateRequest() {
                         Se abrirá tu cartera para que confirmes la petición. No se emite nada hasta que lo hagas.
                     </p>
                 ) : (
-                    <ol className="mt-3 flex flex-col gap-3">
-                        {STEPS.map((step, i) => (
-                            <li key={step} className="flex gap-3 text-sm leading-relaxed text-ink-mute">
-                                <span
-                                    aria-hidden="true"
-                                    className="flex size-6 flex-none items-center justify-center rounded-full border border-line bg-surface-2 text-[12.5px] font-semibold text-ink"
-                                >
-                                    {i + 1}
-                                </span>
-                                <span className="min-w-0">{step}</span>
-                            </li>
-                        ))}
-                    </ol>
+                    <Steps steps={STEPS} />
                 )}
             </div>
         </>
     );
 }
-
-const Identify = ({ onStart }: { onStart: () => void }) => (
-    <>
-        <h2 className="text-lg font-semibold">Primero, identifícate</h2>
-        <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">
-            Usamos el entorno de pruebas de Cl@ve. Tu navegador te pedirá que elijas un certificado.
-        </p>
-        <p className="mt-4 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm leading-relaxed text-warning">
-            <strong className="font-semibold">Entra solo con el certificado de pruebas.</strong> No uses el tuyo ni tu
-            DNI: esto es un laboratorio y solo conoce a personas ficticias.
-        </p>
-        <div className="mt-[18px] flex *:h-12 max-sm:*:flex-1">
-            <Button variant="clave" onClick={onStart}>
-                Identificarme con
-                <Image src={clave} alt="Cl@ve" width={87} height={28} unoptimized />
-            </Button>
-        </div>
-    </>
-);
-
-function Person({
-    identified: { resident },
-    onRequest,
-    onAnother,
-}: {
-    identified: Identified;
-    onRequest: () => void;
-    onAnother: () => void;
-}) {
-    return (
-        <>
-            <div className="flex items-center gap-4">
-                <Badge tone="brand" icon="check" />
-                <div className="min-w-0">
-                    <p className="text-[13px] text-ink-mute">Te has identificado con Cl@ve</p>
-                    <h2 className="mt-0.5 text-lg font-semibold">{resident.name}</h2>
-                    <p className="mt-0.5 text-sm text-ink-soft">
-                        {/^\d/.test(resident.idNumber) ? 'DNI' : 'NIE'} {resident.idNumber}
-                    </p>
-                </div>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-2.5 *:h-11 max-sm:*:w-full">
-                <Button variant="primary" onClick={onRequest}>
-                    Pedir certificado
-                </Button>
-                <Button onClick={onAnother}>No soy yo</Button>
-            </div>
-        </>
-    );
-}
-
-const IdentifyAgain = ({ onClick }: { onClick: () => void }) => (
-    <Button variant="primary" onClick={onClick}>
-        Volver a identificarme
-    </Button>
-);
 
 const STEPS = [
     'Te identificas en la página de Cl@ve y vuelves aquí.',
@@ -177,30 +111,7 @@ const STEPS = [
 ];
 
 const OUTCOMES: Record<Exclude<State, 'start' | 'identified' | object>, Omit<OutcomeProps, 'action'>> = {
-    checking: {
-        tone: 'neutral',
-        icon: 'clock',
-        title: 'Comprobando quién eres',
-        text: 'Tarda un momento.',
-    },
-    unidentified: {
-        tone: 'warning',
-        icon: 'cross',
-        title: 'No hemos podido comprobar quién eres',
-        text: 'Cl@ve no lo ha confirmado, o ha pasado demasiado tiempo. No se ha pedido nada.',
-    },
-    unknown: {
-        tone: 'warning',
-        icon: 'ban',
-        title: 'No estás en el padrón de pruebas',
-        text: 'Aquí solo hay personas ficticias. No hemos guardado tus datos. Vuelve a entrar con el certificado de pruebas.',
-    },
-    unavailable: {
-        tone: 'danger',
-        icon: 'offline',
-        title: 'Ahora no te puedes identificar',
-        text: 'El servicio no responde. Prueba dentro de un rato.',
-    },
+    ...IDENTIFICATION,
     waiting: {
         tone: 'neutral',
         icon: 'wallet',

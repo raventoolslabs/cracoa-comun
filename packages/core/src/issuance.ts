@@ -10,6 +10,8 @@ export const ISSUER_PATH = '/comun/api/public/issuer';
 export const issuerUrlOf = (publicUrl: string): string => new URL(ISSUER_PATH, publicUrl).href;
 
 export const CONFIGURATION_ID = 'empadronamiento';
+/** El certificado con el que una persona firma documentos. */
+export const SIGNATURE_ID = 'firma';
 export const PRE_AUTHORIZED_CODE = 'urn:ietf:params:oauth:grant-type:pre-authorized_code';
 
 export interface CredentialOffer {
@@ -43,6 +45,12 @@ export interface PresentationRequest {
     nonce: string;
 }
 export type Presented = { proof: string } | 'rejected' | 'failed';
+
+/** El certificado de firma, un X.509 en base64. La cartera se lo queda. */
+export interface SignatureCredential {
+    certificate: string;
+}
+export type Created = 'created' | 'rejected' | 'failed';
 
 /** La de lo que la cartera pone en la página. La 2 no sabía demostrar, y usaba la misma clave en todos los certificados. */
 export const WALLET_VERSION = 3;

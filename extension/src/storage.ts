@@ -1,6 +1,7 @@
+import type { SealedSeed } from '@comun/core/signing';
 import type { Pending } from './messages.js';
 
-// ponytail: sin cifrar, porque pedir y demostrar no lleva contraseña y las personas son ficticias. Lo lee cualquiera con
+// ponytail: la semilla, sin cifrar, porque pedir y demostrar no lleva contraseña y las personas son ficticias. Lo lee cualquiera con
 // acceso a este perfil del navegador.
 const { local, session } = chrome.storage;
 
@@ -12,6 +13,18 @@ export const walletSeed = async (): Promise<Uint8Array> => {
     await local.set({ seed: [...created] });
     return created;
 };
+
+/** La firma: el X.509 y su clave, cifrada con la contraseña. */
+export interface StoredSignature {
+    certificate: number[];
+    seed: SealedSeed;
+}
+
+export const storedSignature = async (): Promise<StoredSignature | null> =>
+    (await local.get<{ signature?: StoredSignature }>('signature')).signature ?? null;
+
+/** Sustituye a la anterior, que ya está anulada. */
+export const saveSignature = (signature: StoredSignature): Promise<void> => local.set({ signature });
 
 export const pendingRequest = async (): Promise<Pending | null> =>
     (await session.get<{ pending?: Pending }>('pending')).pending ?? null;

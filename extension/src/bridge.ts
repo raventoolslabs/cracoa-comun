@@ -2,8 +2,9 @@ import type { AnswerMessage, RequestMessage } from './messages.js';
 
 // Aislado de la página: solo pasa mensajes. Quién los manda y qué piden lo comprueba background.ts.
 (() => {
+    const types: RequestMessage['type'][] = ['receive', 'present', 'createSignature'];
     window.addEventListener('message', ({ source, data }: MessageEvent<RequestMessage>) => {
-        if (source !== window || (data?.type !== 'receive' && data?.type !== 'present')) return;
+        if (source !== window || !types.includes(data?.type)) return;
         const { type, id, request } = data;
         const failed: AnswerMessage = { type: 'answer', id, answer: 'failed' };
         // Falla si la extensión se ha actualizado con la página abierta.

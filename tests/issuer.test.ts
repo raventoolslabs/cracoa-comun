@@ -129,6 +129,7 @@ beforeEach(() => {
         residents: new FictionalResidents(),
         identification: { identified: new MemoryOneTimeStore<Identified>(300) } as unknown as Identification,
         certificates,
+        signings: { unregistered: async () => [] } as unknown as IssuanceDeps['signings'],
         printer: new PdfCertificatePrinter('https://comun.example.org'),
         offers: new MemoryOneTimeStore(300),
         tokens: new MemoryOneTimeStore(300),

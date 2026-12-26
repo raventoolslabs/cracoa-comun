@@ -11,6 +11,7 @@ import { ClaveAdapter } from '../infrastructure/clave/clave.adapter.js';
 import { PgAnnouncementRepository } from '../infrastructure/db/repositories/announcement.repository.js';
 import { PgCertificateRepository } from '../infrastructure/db/repositories/certificate.repository.js';
 import { PgProposalRepository } from '../infrastructure/db/repositories/proposal.repository.js';
+import { PgSigningCertificateRepository } from '../infrastructure/db/repositories/signing-certificate.repository.js';
 import { FileKeyStore } from '../infrastructure/keys/file-key-store.js';
 import { MemoryOneTimeStore } from '../infrastructure/memory/one-time-store.js';
 import { PdfAnnouncementPrinter } from '../infrastructure/pdf/announcement.printer.js';
@@ -55,6 +56,7 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
                           identified: new MemoryOneTimeStore(TOKEN_SECONDS),
                       },
                       certificates,
+                      signings: new PgSigningCertificateRepository(pool),
                       printer: new PdfCertificatePrinter(publicUrl),
                       offers: new MemoryOneTimeStore(TOKEN_SECONDS),
                       tokens: new MemoryOneTimeStore(TOKEN_SECONDS),

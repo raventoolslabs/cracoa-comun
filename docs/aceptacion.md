@@ -52,6 +52,10 @@ el código salen del navegador ni quedan en los registros, y que nada se sale de
 | Se rechaza un reto repetido, ajeno o caducado, y otra cartera | Navegador: «un enlace usado…». `tests/presentation.test.ts` |
 | Dos certificados de la misma cartera llevan claves distintas | `tests/issuer.test.ts`: «uses another key for each certificate, that it can work out again» |
 | Una respuesta que el servidor altera se rechaza | Navegador: «un enlace usado, el certificado de otra cartera o una respuesta alterada no valen» |
+| La firma se crea con Cl@ve y una contraseña, y su clave solo se guarda cifrada | Navegador: «crea su firma con una contraseña…». `packages/core/tests/signing.test.ts` |
+| Crear otra firma anula la anterior, y se anula sin la cartera | Navegador: «crear otra anula la anterior…». `tests/signature.test.ts` |
+| El certificado de una persona no pasa por el de un organismo, ni al revés | `packages/core/tests/signing.test.ts` |
+| De una firma, en la red solo queda la raíz | Navegador: «en la red no hay nada personal» |
 | El sello de tiempo es estándar | `packages/core/tests/timestamp.test.ts`: «is valid for OpenSSL», con OpenSSL 3.5 |
 | Se rechaza el sello de otra firma, el de un organismo que no sella y el de una clave revocada | `packages/core/tests/timestamp.test.ts` |
 | Quien pone la fecha no recibe la firma ni el documento | `tests/timestamp.test.ts`: «puts the date on a signature, from its imprint alone» |

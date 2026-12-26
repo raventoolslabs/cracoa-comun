@@ -39,12 +39,15 @@ export interface Certificate {
 const MUNICIPALITY = 'Madrid';
 const VALID_DAYS = 90;
 
-/** Al empezar un día en España: una hora exacta delataría el momento de la emisión. */
-export const expiryOf = (capturedOn: number): Date => {
+/** Al empezar un día en España, contado desde otro: una hora exacta delataría el momento de la emisión. */
+export const startsOn = (capturedOn: number, move: (day: Date) => void): Date => {
     const day = new Date(isoDay(capturedOn));
-    day.setUTCDate(day.getUTCDate() + VALID_DAYS);
+    move(day);
     return new Date(Number(startOfDay(day.toISOString().slice(0, 10))) * 1000);
 };
+
+export const expiryOf = (capturedOn: number): Date =>
+    startsOn(capturedOn, (day) => day.setUTCDate(day.getUTCDate() + VALID_DAYS));
 
 /** Todo menos la firma, que es de quien lo emite. */
 export const newCertificate = async (

@@ -1,6 +1,6 @@
 # Formato de las firmas (v1)
 
-Lo implementa `@comun/core`: `cms`, `timestamp` y, para decidir si son de fiar, `trust`. Todo es estándar, y OpenSSL 3.5 lo valida
+Lo implementa `@comun/core`: `cms`, `timestamp`, `signing` y, para decidir si son de fiar, `trust`. Todo es estándar, y OpenSSL 3.5 lo valida
 sin nuestro código. Es un laboratorio: **no son firmas ni sellos cualificados**.
 
 ## CMS
@@ -14,6 +14,36 @@ Una firma es un `SignedData` (RFC 5652) con ML-DSA-65 sin contexto (RFC 9882) y 
 | Certificado | El de quien firma, dentro. El de la entidad que lo certifica sale del registro |
 
 Al leerla se vuelve a construir con sus datos y tiene que dar los mismos bytes: otra codificación de lo mismo se rechaza.
+
+## Certificado de una persona
+
+La firma de una persona es una clave ML-DSA-65 que crea su cartera, con un X.509 de un año. Lo emite la entidad que certifica al
+organismo de `COMUN_ISSUER`:
+
+| Parte | Contenido |
+|---|---|
+| Titular | `serialNumber` con `IDCES-` y el DNI o NIE, `commonName` con el nombre y la unidad «PRUEBA, SIN VALIDEZ LEGAL» |
+| Usos | `digitalSignature` y `nonRepudiation`; no puede certificar a nadie ni sellar fechas |
+| Vigencia | Hasta que acaba el mismo día del año siguiente, en España |
+
+Un organismo se reconoce por `organizationIdentifier`, que aquí no puede estar: ninguno pasa por el otro (`readCertificate` y
+`readPersonCertificate`).
+
+**Pedirlo**: con OpenID4VCI, como los demás certificados, con la configuración `firma` y el formato propio `comun-x509`: el DER en
+base64. Cada persona tiene uno, y al crear otro se anula el anterior.
+
+**En la red** solo queda una entrada como la de cualquier certificado, en el mismo lote (`signingEntry`):
+
+- **Identificador**: 30 caracteres del SHA-256 de `cracoa-comun:signing-id:v1:` y el número de serie, que son 16 bytes aleatorios.
+- **Raíz**: la de un [árbol](formato-arbol.md) con un solo dato, `signing_certificate`, el SHA-256 del X.509. Su sal son los 16 primeros
+  bytes del SHA-256 de `cracoa-comun:signing-salt:v1:` y el número de serie.
+
+Quien tiene el X.509, que va dentro de cada documento firmado, llega a la entrada y a su estado. Quien solo ve la red no sabe de quién es.
+
+**Anularlo**: con Cl@ve, sin la cartera ni la contraseña. La fecha queda en la red. Si aún no se había registrado, no llega a estarlo.
+
+**En la cartera**, la semilla de la clave se guarda cifrada con AES-256-GCM. La clave de cifrado sale de la contraseña, de 10 caracteres o
+más, con Argon2id (3 pasadas, 64 MiB). Protege lo guardado, no un ordenador ya infectado.
 
 ## Sello de tiempo
 

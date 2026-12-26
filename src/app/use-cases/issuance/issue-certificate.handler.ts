@@ -1,9 +1,9 @@
 import { generateCsv } from '@comun/core/csv';
-import { readProof } from '@comun/core/issuance';
+import { CONFIGURATION_ID } from '@comun/core/issuance';
 import { ROOT_CONTEXT, sign } from '@comun/core/pqc';
 import { type Certificate, newCertificate } from '../../../domain/entities/certificate.js';
 import { IssuanceError } from '../../../domain/errors.js';
-import { type IssuanceDeps, readyIssuer } from './issuer.js';
+import { type IssuanceDeps, readyIssuer, redeemToken } from './issuer.js';
 
 const MAX_WAITING = 20;
 
@@ -21,17 +21,9 @@ export class IssueCertificateHandler {
 
     constructor(private readonly deps: IssuanceDeps) {}
 
-    async execute({ token, proof }: { token: string; proof: string }): Promise<Delivery> {
-        const { tokens, nonces, issuerUrl } = this.deps;
-        if (!tokens.has(token)) throw new IssuanceError('invalid_token');
+    async execute(request: { token: string; proof: string }): Promise<Delivery> {
         if (this.waiting >= MAX_WAITING) throw new IssuanceError('temporarily_unavailable', 'Too many requests');
-
-        // Si falla la prueba, el token sigue valiendo: la cartera pide otro nonce y lo intenta de nuevo.
-        const holder = readProof(proof, issuerUrl);
-        if (!holder) throw new IssuanceError('invalid_proof');
-        if (!nonces.take(holder.nonce)) throw new IssuanceError('invalid_nonce');
-
-        const idNumber = tokens.take(token)!;
+        const { idNumber, holder } = redeemToken(this.deps, CONFIGURATION_ID, request);
         // De uno en uno: cada código de DNI ocupa 64 MiB.
         this.waiting++;
         const turn = this.last.then(() => this.issue(idNumber, holder)).finally(() => this.waiting--);

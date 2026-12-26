@@ -1,4 +1,5 @@
 import { ISSUER_URL, PUBLIC_URL } from './config.js';
+import { CONFIGURATION_ID, SIGNATURE_ID } from '@comun/core/issuance';
 import { readOffer } from './issuance.js';
 import type { AnswerMessage, Pending, RequestMessage } from './messages.js';
 import { readRequest } from './presentation.js';
@@ -20,12 +21,12 @@ const settle = async ({ tabId, id }: Pending, answer: AnswerMessage['answer']) =
 
 /** Lo que se pide, ya comprobado; null si no está bien formado. */
 const read = ({ type, id, request }: RequestMessage, tabId: number): Pending | null => {
-    if (type === 'receive') {
-        const code = readOffer(request, ISSUER_URL);
-        return code ? { type, id, tabId, code } : null;
+    if (type === 'present') {
+        const wanted = readRequest(request);
+        return wanted && { type, id, tabId, request: wanted };
     }
-    const wanted = readRequest(request);
-    return wanted && { type, id, tabId, request: wanted };
+    const code = readOffer(request, ISSUER_URL, type === 'receive' ? CONFIGURATION_ID : SIGNATURE_ID);
+    return code ? { type, id, tabId, code } : null;
 };
 
 const open = async (message: RequestMessage, tabId: number) => {

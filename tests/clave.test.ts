@@ -65,6 +65,26 @@ const signed = (answer: Answer) => sign(responseXml(answer), keys.gateway);
 const FAILED = '#error=failed';
 
 describe('identifying with Cl@ve', () => {
+    it('goes back to the page that started, and only to those it knows', async () => {
+        for (const [page, expected] of [
+            ['signature', '/comun/public/signature'],
+            ['https://other.example.org', '/comun/public/certificate'],
+        ]) {
+            for (const idNumber of ['99999999R', undefined]) {
+                const started = await app.request('/api/public/clave/start', {
+                    method: 'POST',
+                    body: JSON.stringify({ page }),
+                });
+                const { fields } = (await started.json()) as { fields: Record<string, string> };
+                const request = readRequest(fields.SAMLRequest, keys.provider);
+                const SAMLResponse = Buffer.from(signed({ ...request, issuer: GATEWAY, idNumber })).toString('base64');
+                const body = new URLSearchParams({ SAMLResponse, RelayState: fields.RelayState });
+                const back = await app.request('/api/public/clave/response', { method: 'POST', body });
+                assert.equal(back.headers.get('location')!.split('#')[0], expected);
+            }
+        }
+    });
+
     it('sends a signed request and keeps a secret in the browser', async () => {
         const { url, answer, cookie } = await start();
         assert.equal(url, `${GATEWAY}/Proxy2/ServiceProvider`);
