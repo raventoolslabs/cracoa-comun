@@ -38,12 +38,19 @@ El organismo firma la raíz (32 bytes) con ML-DSA-65 (FIPS 204, variante pura) y
 | Índice | Clave | Ejemplo |
 |---|---|---|
 | 0 | `name` | `Ana García López` |
-| 1 | `dni_code` | código del DNI o NIE con el CSV (Argon2id, fase 3) |
+| 1 | `dni_code` | código del DNI o NIE con el CSV (abajo) |
 | 2 | `municipality` | `Madrid` |
 | 3 | `address` | `Calle Mayor 1, 3.º B` |
 | 4 | `registered_since` | `20210315` |
 | 5 | `household` | `2` |
-| 6–7 | relleno | |
+| 6 | `holder_key` | huella de la clave de acceso de la cartera que lo pidió: SHA-256, en hexadecimal |
+| 7 | `issued_on` | `20261226`, el mismo día que `capturedOn` en la red |
+
+Quien verifica comprueba que la clave y el índice de cada dato son los de esta tabla.
+
+**Código del DNI o NIE**: `Argon2id(número, sal)` en hexadecimal, con 32 bytes de salida, 64 MiB, 3 pasadas y 4 carriles
+(RFC 9106). El número va en mayúsculas, sin separadores y con sus ceros (`99999999R`, `X0000000T`). La sal son los 16 primeros
+bytes de `SHA-256("cracoa-comun:dni-code:v1:" ‖ CSV)`.
 
 ## Divulgación
 

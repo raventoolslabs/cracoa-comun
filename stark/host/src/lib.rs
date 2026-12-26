@@ -7,13 +7,15 @@ use ml_dsa::{EncodedSignature, EncodedVerifyingKey, ExpandedSigningKey, MlDsa65,
 use risc0_zkvm::{default_executor, default_prover, ExecutorEnv, ProveInfo, ProverOpts, Receipt};
 
 /// Las claves del certificado de empadronamiento, en su orden (docs/formato-arbol.md).
-pub const FIELDS: [(&str, &str); 6] = [
+pub const FIELDS: [(&str, &str); 8] = [
     ("name", "Ana García López"),
     ("dni_code", "ficticio-0000000000000000"),
     ("municipality", "Madrid"),
     ("address", "Calle Mayor 1, 3.º B"),
     (REGISTERED_SINCE, "20210315"),
     ("household", "2"),
+    ("holder_key", "ficticia-0000000000000000"),
+    ("issued_on", "20261226"),
 ];
 
 pub const REGISTERED_SINCE_INDEX: usize = 4;
