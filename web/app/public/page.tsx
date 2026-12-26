@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Icon, Pill } from '@comun/ui/components';
+import { Icon } from '@comun/ui/components';
 
 export const metadata: Metadata = { title: 'Cracoa Común: comprueba un dato sin ver el documento' };
 
@@ -11,8 +11,8 @@ const SECTIONS = [
         href: '/public/certificate',
     },
     {
-        title: 'Comprobar un anuncio',
-        text: 'Con su código de verificación. Verás el documento completo y si es auténtico.',
+        title: 'Comprobar un documento',
+        text: 'Un certificado, con su código y el DNI o NIE de la persona: verás si está en el padrón de Madrid, y nada más de ella. O un anuncio, solo con su código.',
         href: '/public/verify',
     },
     {
@@ -24,10 +24,6 @@ const SECTIONS = [
         title: 'Organismos',
         text: 'Quién puede emitir certificados y desde cuándo.',
         href: '/public/organisms',
-    },
-    {
-        title: 'Comprobar un certificado',
-        text: 'Con el código de verificación y el DNI o NIE de la persona. Verás si está empadronada en Madrid, y nada más de ella.',
     },
 ];
 
@@ -44,31 +40,19 @@ export default function PublicHomePage() {
 
             <h2 className="mt-11 mb-4 text-xl font-semibold sm:mt-16">Qué puedes hacer aquí</h2>
             <ul className="divide-y divide-line-soft border-y border-line-soft">
-                {SECTIONS.map(({ title, text, href }) => {
-                    const content = (
-                        <div className="max-w-[520px]">
-                            <h3 className="font-semibold">{title}</h3>
-                            <p className="mt-1 text-sm leading-relaxed text-ink-mute">{text}</p>
-                        </div>
-                    );
-                    return (
-                        <li key={title}>
-                            {href ? (
-                                <Link href={href} className="flex items-center justify-between gap-6 py-5">
-                                    {content}
-                                    <span className="text-ink-mute">
-                                        <Icon name="right" />
-                                    </span>
-                                </Link>
-                            ) : (
-                                <div className="flex flex-col items-start gap-2 py-5 sm:flex-row sm:justify-between sm:gap-6">
-                                    {content}
-                                    <Pill>Próximamente</Pill>
-                                </div>
-                            )}
-                        </li>
-                    );
-                })}
+                {SECTIONS.map(({ title, text, href }) => (
+                    <li key={title}>
+                        <Link href={href} className="flex items-center justify-between gap-6 py-5">
+                            <div className="max-w-[520px]">
+                                <h3 className="font-semibold">{title}</h3>
+                                <p className="mt-1 text-sm leading-relaxed text-ink-mute">{text}</p>
+                            </div>
+                            <span className="text-ink-mute">
+                                <Icon name="right" />
+                            </span>
+                        </Link>
+                    </li>
+                ))}
             </ul>
         </>
     );
