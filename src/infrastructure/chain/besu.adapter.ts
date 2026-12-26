@@ -8,12 +8,15 @@ import {
 import { fingerprintOf, readCertificate } from '@comun/core/x509';
 import {
     BaseError,
+    ContractFunctionRevertedError,
     type ContractFunctionArgs,
     type ContractFunctionName,
     createPublicClient,
     createWalletClient,
+    decodeEventLog,
     decodeFunctionData,
     defineChain,
+    encodeFunctionData,
     hexToBytes,
     hexToString,
     http,
@@ -25,7 +28,8 @@ import {
 } from 'viem';
 import type { CallResult, Chain, Hex, KeyHolder } from '../../app/ports/chain.port.js';
 import type { AuthorityChange } from '../../domain/entities/announcement.js';
-import { ChainUnavailableError } from '../../domain/errors.js';
+import type { ProposedChange, Registry } from '../../domain/entities/registry.js';
+import { ChainUnavailableError, RegistryRejection } from '../../domain/errors.js';
 import type { FileKeyStore } from '../keys/file-key-store.js';
 
 const REQUEST_TIMEOUT = 10_000;
@@ -38,6 +42,7 @@ export const documentRegistry = { address: DOCUMENT_REGISTRY, abi: documentRegis
 type Contract = typeof trustRegistry | typeof documentRegistry;
 type WriteName<C extends Contract> = ContractFunctionName<C['abi'], 'nonpayable'>;
 
+const PENDING = 1;
 const CONFIRMED = 2;
 const REPLACED = 1;
 
@@ -47,6 +52,51 @@ const publicKeyOf = (certificate: Hex): Uint8Array => {
     const info = readCertificate(hexToBytes(certificate));
     if (!info) throw new Error('Unreadable certificate in the registry');
     return info.publicKey;
+};
+
+const encodeChange = (change: ProposedChange): Hex => {
+    const code = stringToHex(change.code);
+    const abi = trustRegistryAbi;
+    switch (change.type) {
+        case 'accept': {
+            const { name, account, certificate, endorsement } = change;
+            const args = [code, name, account, certificate, endorsement] as const;
+            return encodeFunctionData({ abi, functionName: 'acceptAuthority', args });
+        }
+        case 'set-key': {
+            const args = [code, change.certificate, change.endorsement] as const;
+            return encodeFunctionData({ abi, functionName: 'setAuthorityKey', args });
+        }
+        case 'revoke-key': {
+            const args = [code, BigInt(change.key), change.since] as const;
+            return encodeFunctionData({ abi, functionName: 'revokeAuthorityKey', args });
+        }
+        case 'remove':
+            return encodeFunctionData({ abi, functionName: 'removeAuthority', args: [code] });
+    }
+};
+
+/** null, si la llamada propuesta no es un cambio de la lista: confirmarla fallaría. */
+const decodeChange = (call: Hex): ProposedChange | null => {
+    try {
+        const { functionName, args } = decodeFunctionData({ abi: trustRegistryAbi, data: call });
+        switch (functionName) {
+            case 'acceptAuthority': {
+                const [code, name, account, certificate, endorsement] = args;
+                return { type: 'accept', code: hexToString(code), name, account, certificate, endorsement };
+            }
+            case 'setAuthorityKey':
+                return { type: 'set-key', code: hexToString(args[0]), certificate: args[1], endorsement: args[2] };
+            case 'revokeAuthorityKey':
+                return { type: 'revoke-key', code: hexToString(args[0]), key: Number(args[1]), since: args[2] };
+            case 'removeAuthority':
+                return { type: 'remove', code: hexToString(args[0]) };
+            default:
+                return null;
+        }
+    } catch {
+        return null;
+    }
 };
 
 const unavailable = (error: unknown): boolean =>
@@ -154,6 +204,113 @@ export class BesuAdapter implements Chain {
                 })),
             };
         });
+    }
+
+    registry(): Promise<Registry> {
+        return this.reach(async () => {
+            const { client } = this;
+            const [registrar, bulletin, organismCodes, authorityCodes] = await Promise.all([
+                client.readContract({ ...trustRegistry, functionName: 'REGISTRAR' }),
+                client.readContract({ ...documentRegistry, functionName: 'BULLETIN' }),
+                client.readContract({ ...trustRegistry, functionName: 'organismCodes' }),
+                client.readContract({ ...trustRegistry, functionName: 'authorityCodes' }),
+            ]);
+            const organisms = organismCodes.map(async (code) => {
+                const entry = await client.readContract({
+                    ...trustRegistry,
+                    functionName: 'getOrganism',
+                    args: [code],
+                });
+                const documents = await client.readContract({
+                    ...documentRegistry,
+                    functionName: 'balanceOf',
+                    args: [entry.account],
+                });
+                return {
+                    ...entry,
+                    code: hexToString(code),
+                    authority: hexToString(entry.authority),
+                    documents: Number(documents),
+                };
+            });
+            const authorities = authorityCodes.map(async (code) => ({
+                ...(await client.readContract({ ...trustRegistry, functionName: 'getAuthority', args: [code] })),
+                code: hexToString(code),
+            }));
+            return {
+                registrar: hexToString(registrar),
+                bulletin: hexToString(bulletin),
+                organisms: await Promise.all(organisms),
+                authorities: await Promise.all(authorities),
+            };
+        });
+    }
+
+    // ponytail: recorre todas las propuestas; con cientos, buscar solo las pendientes por sus eventos.
+    async pendingProposals(): Promise<{ id: number; change: ProposedChange }[]> {
+        const count = await this.proposalCount();
+        const proposals = await this.reach(() =>
+            Promise.all(
+                Array.from({ length: count }, async (_, id) => ({
+                    id,
+                    ...(await this.client.readContract({
+                        ...trustRegistry,
+                        functionName: 'getProposal',
+                        args: [BigInt(id)],
+                    })),
+                })),
+            ),
+        );
+        return proposals.flatMap(({ id, status, call }) => {
+            const change = status === PENDING ? decodeChange(call) : null;
+            return change ? [{ id, change }] : [];
+        });
+    }
+
+    async propose(change: ProposedChange): Promise<number> {
+        const { logs } = await this.write(await this.signer('SIGNER_A'), trustRegistry, 'propose', [
+            encodeChange(change),
+        ]);
+        const { args } = decodeEventLog({ abi: trustRegistryAbi, eventName: 'Proposed', ...logs[0] });
+        return Number(args.id);
+    }
+
+    async confirm(proposal: number): Promise<void> {
+        await this.write(await this.signer('SIGNER_B'), trustRegistry, 'confirm', [BigInt(proposal)]);
+    }
+
+    async reject(proposal: number): Promise<void> {
+        await this.write(await this.signer('SIGNER_B'), trustRegistry, 'reject', [BigInt(proposal)]);
+    }
+
+    async addOrganism(
+        authority: Hex,
+        organism: { code: string; name: string; account: Hex; documentTypes: bigint; certificate: Uint8Array },
+    ): Promise<void> {
+        const { code, name, account, documentTypes, certificate } = organism;
+        await this.write(authority, trustRegistry, 'addOrganism', [
+            stringToHex(code),
+            name,
+            account,
+            documentTypes,
+            toHex(certificate),
+        ]);
+    }
+
+    async setOrganismKey(authority: Hex, code: string, certificate: Uint8Array): Promise<void> {
+        await this.write(authority, trustRegistry, 'setOrganismKey', [stringToHex(code), toHex(certificate)]);
+    }
+
+    async revokeOrganismKey(authority: Hex, code: string, key: number, since: bigint): Promise<void> {
+        await this.write(authority, trustRegistry, 'revokeOrganismKey', [stringToHex(code), BigInt(key), since]);
+    }
+
+    async removeOrganism(authority: Hex, code: string): Promise<void> {
+        await this.write(authority, trustRegistry, 'removeOrganism', [stringToHex(code)]);
+    }
+
+    private signer(functionName: 'SIGNER_A' | 'SIGNER_B'): Promise<Hex> {
+        return this.reach(() => this.client.readContract({ ...trustRegistry, functionName }));
     }
 
     async proposalCount(): Promise<number> {
@@ -276,7 +433,13 @@ export class BesuAdapter implements Chain {
         try {
             return await action();
         } catch (error) {
-            throw unavailable(error) ? new ChainUnavailableError(error) : error;
+            if (unavailable(error)) throw new ChainUnavailableError(error);
+            const rejection =
+                error instanceof BaseError && error.walk((cause) => cause instanceof ContractFunctionRevertedError);
+            if (rejection instanceof ContractFunctionRevertedError && rejection.data) {
+                throw new RegistryRejection(rejection.data.errorName);
+            }
+            throw error;
         }
     }
 }

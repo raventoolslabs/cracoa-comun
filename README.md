@@ -109,6 +109,23 @@ pnpm network:check                                      # bloques, permisos y re
 - `network/data/keys` se monta en `comun-api` con el usuario que creó la red. **La copia de seguridad de Cracoa no la
   incluye:** hay que copiarla aparte, porque una clave perdida no se recupera.
 
+### La administración
+
+En `/comun`, con sesión de Cracoa y solo para los administradores de `COMUN_ADMIN_ORGANIZATION`:
+
+- **Organismos:** darlos de alta o de baja, cambiar su clave y revocarla con fecha. Sus claves se crean en
+  `network/data/keys` y su cuenta sale de las de reserva.
+- **Entidades certificadoras:** cada cambio lo propone una persona y lo firma otra. La red solo ve las dos cuentas del
+  registrador, que están en el servidor: quien exige que sean dos usuarios de Cracoa es el backend, con la tabla
+  `proposal`. Una propuesta hecha por otra vía no tiene autor y solo se puede rechazar.
+- **Anuncios:** los del boletín. Se publican solos al confirmar un cambio.
+
+Para proponer una entidad hace falta su certificado. El de una simulada se crea junto a su clave con
+`pnpm network:authority PRB000004 "Entidad Certificadora Dos (simulada)"`, que deja el `.pem` en la carpeta actual y
+escribe la huella. Solo puede certificar organismos una entidad cuya clave tenga este servidor.
+
+El asistente de Cracoa lee el registro y los anuncios por `/mcp`, pero no cambia nada: las firmas se dan en la pantalla.
+
 ## Fase 2: contratos (`contracts/`)
 
 Con [Foundry](https://getfoundry.sh); las librerías de Solidity las instala `pnpm install`. Desde `contracts/`:

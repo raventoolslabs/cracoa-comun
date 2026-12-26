@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 // Las piezas de Cracoa (su packages/ui) en pequeño, para la web y la extensión: @cracoa/ui no se publica.
 const BUTTON = {
@@ -94,6 +94,53 @@ export const Icon = ({ name, size = 18 }: { name: keyof typeof ICONS; size?: num
         <path d={ICONS[name]} />
     </Svg>
 );
+
+const CONTROL =
+    'h-10 w-full rounded-[10px] border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-mute focus:border-brand focus:outline-none';
+
+/** Un campo de formulario con su etiqueta. Con options, un desplegable. */
+export function Field({
+    label,
+    hint,
+    options,
+    ...props
+}: {
+    label: string;
+    hint?: string;
+    options?: readonly { value: string; label: string }[];
+} & React.InputHTMLAttributes<HTMLInputElement>) {
+    const id = useId();
+    const described = hint ? `${id}-hint` : undefined;
+
+    return (
+        <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={id} className="text-sm font-medium text-ink">
+                {label}
+            </label>
+            {options ? (
+                <select id={id} name={props.name} required={props.required} className={CONTROL}>
+                    {options.map((option) => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+            ) : (
+                <input
+                    id={id}
+                    aria-describedby={described}
+                    className={`${CONTROL} file:mr-3 file:h-full file:border-0 file:bg-transparent file:p-0 file:text-sm file:font-medium file:text-brand`}
+                    {...props}
+                />
+            )}
+            {hint && (
+                <span id={described} className="text-[13px] leading-normal text-ink-mute">
+                    {hint}
+                </span>
+            )}
+        </div>
+    );
+}
 
 /** El estado de un resultado, en grande. */
 export const Badge = ({ tone, icon }: { tone: keyof typeof PILL; icon: keyof typeof ICONS }) => (

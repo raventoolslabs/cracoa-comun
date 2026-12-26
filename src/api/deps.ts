@@ -7,31 +7,31 @@ import { OpenTimestampsAdapter } from '../infrastructure/anchor/opentimestamps.a
 import { APP_SLUG, Config } from '../app/config.js';
 import { BesuAdapter } from '../infrastructure/chain/besu.adapter.js';
 import { PgAnnouncementRepository } from '../infrastructure/db/repositories/announcement.repository.js';
-import { PgItemRepository } from '../infrastructure/db/repositories/item.repository.js';
+import { PgProposalRepository } from '../infrastructure/db/repositories/proposal.repository.js';
 import { FileKeyStore } from '../infrastructure/keys/file-key-store.js';
 import { PdfAnnouncementPrinter } from '../infrastructure/pdf/announcement.printer.js';
 
 // El único sitio donde se juntan las implementaciones de verdad.
-export const appDeps = (config: Config, pool: pg.Pool): AppDeps => {
+export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirmed'> => {
     const cracoa = createCracoa({ apiUrl: config.cracoaApiUrl, slug: APP_SLUG, secret: config.appSecret });
     const keys = new FileKeyStore(config.keysPath);
 
     return {
-        items: new PgItemRepository(pool),
         announcements: new PgAnnouncementRepository(pool),
         chain: new BesuAdapter(config.besuUrl, keys),
         keys,
+        proposals: new PgProposalRepository(pool),
         adminOrganization: config.adminOrganization,
         auth: cracoa.auth,
         mcpAuth: cracoa.mcpAuth,
-        completion: (session) => ({
-            complete: async (input) => (await cracoa.complete(session, input)).text,
-        }),
     };
 };
 
 /** Lo que el boletín hace solo, cada cierto tiempo. */
-export const bulletinTasks = ({ announcements, chain, keys, adminOrganization }: AppDeps, publicUrl: string) => {
+export const bulletinTasks = (
+    { announcements, chain, keys, adminOrganization }: Omit<AppDeps, 'onConfirmed'>,
+    publicUrl: string,
+) => {
     const timestamper = new OpenTimestampsAdapter();
 
     return {

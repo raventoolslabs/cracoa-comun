@@ -15,6 +15,7 @@
         "test": "tsx --test tests/*.test.ts packages/core/tests/*.test.ts",
         "contracts:abi": "forge build --root contracts && tsx contracts/abi.ts",
         "network:setup": "tsx network/setup.ts",
+        "network:authority": "tsx network/authority.ts",
         "network:check": "tsx network/check.ts",
         "check": "pnpm build:core && pnpm lint && pnpm typecheck && pnpm test && pnpm --filter web exec next typegen && pnpm --filter web exec tsc --noEmit"
     },

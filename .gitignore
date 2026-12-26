@@ -13,3 +13,4 @@ network/data
 network/.env
 contracts/out
 contracts/cache
+/*.pem

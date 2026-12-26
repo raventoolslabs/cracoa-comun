@@ -21,7 +21,14 @@ describe('public zone', () => {
         for (const path of ['/public', '/public/verify', '/api/public/bulletin', '/icon.svg']) {
             assert.equal(publicPath(path), path);
         }
-        for (const path of ['/api/items', '/api/public', '/api/publicity', '/publicity', '/organisms', '/_next/image']) {
+        for (const path of [
+            '/api/registry',
+            '/api/public',
+            '/api/publicity',
+            '/publicity',
+            '/organisms',
+            '/_next/image',
+        ]) {
             assert.equal(publicPath(path), null, path);
         }
     });

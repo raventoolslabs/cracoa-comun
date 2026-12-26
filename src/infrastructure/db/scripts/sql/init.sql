@@ -1,15 +1,19 @@
 -- Se ejecuta en cada arranque: todo idempotente. Las tablas viven en el esquema propio de la app, que solo su rol puede
--- usar. organization y created_by son ids de Cracoa: sin clave foránea, porque son de otro esquema.
-CREATE TABLE IF NOT EXISTS app_comun.item (
-    id VARCHAR(40) PRIMARY KEY,
-    organization VARCHAR(40) NOT NULL,
-    title VARCHAR(200) NOT NULL,
-    notes VARCHAR(2000) NOT NULL DEFAULT '',
-    created_by VARCHAR(40) NOT NULL,
-    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+-- usar. organization y los usuarios son ids de Cracoa: sin clave foránea, porque son de otro esquema.
 
-CREATE INDEX IF NOT EXISTS idx_item_organization ON app_comun.item (organization, created_at DESC);
+-- Quién firmó cada propuesta de cambio en las entidades certificadoras: en la red solo consta la cuenta.
+CREATE TABLE IF NOT EXISTS app_comun.proposal (
+    organization VARCHAR(40) NOT NULL,
+    id INTEGER NOT NULL,
+    proposed_by VARCHAR(40) NOT NULL,
+    proposed_by_name VARCHAR(200) NOT NULL,
+    proposed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    confirmed BOOLEAN,
+    resolved_by VARCHAR(40),
+    resolved_by_name VARCHAR(200),
+    resolved_at TIMESTAMPTZ,
+    PRIMARY KEY (organization, id)
+);
 
 -- El boletín. Se crea con su PDF, que ya no cambia; la firma, el registro en la red y el sello de fecha llegan después.
 CREATE TABLE IF NOT EXISTS app_comun.announcement (
