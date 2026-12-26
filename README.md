@@ -219,7 +219,7 @@ una conexión, responde 429.
 **«Más de 3 años en el padrón»** se comprueba sin ver la fecha, con una prueba STARK:
 
 - **La genera el servidor** al pedirla, con el ejecutable de `COMUN_PROVER` (`stark/prover`): una cada vez, con prioridad baja, y
-  las últimas 50 quedan en memoria. La imagen de Docker ya lo lleva; compilarla la primera vez tarda unos 20 minutos.
+  las últimas 50 quedan en memoria. La imagen de Docker ya lo lleva; compilarla la primera vez tarda una media hora.
   Sin esa variable, la respuesta es «No se puede comprobar ahora».
 - **La comprueba el navegador** con 1,5 MB de WebAssembly (`stark/verify-wasm`), que solo se descargan al pedirlo. Los compila
   `web/Dockerfile` y, en local, `pnpm stark:web`.
