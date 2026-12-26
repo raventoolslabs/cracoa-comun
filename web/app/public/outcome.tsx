@@ -1,19 +1,5 @@
-'use client';
-
-import { type ComponentProps, type ReactNode, useEffect, useRef } from 'react';
-import { Badge } from '@comun/ui/components';
-
-/** El resultado sustituye a lo que había: el foco va a él para que un lector de pantalla lo anuncie. */
-export function Heading({ children, className }: { children: string; className: string }) {
-    const ref = useRef<HTMLHeadingElement>(null);
-    useEffect(() => ref.current?.focus(), []);
-
-    return (
-        <h1 ref={ref} tabIndex={-1} className={`font-semibold text-balance outline-none ${className}`}>
-            {children}
-        </h1>
-    );
-}
+import type { ComponentProps, ReactNode } from 'react';
+import { Badge, Heading } from '@comun/ui/components';
 
 export type OutcomeProps = ComponentProps<typeof Badge> & { title: string; text: string; action: ReactNode };
 

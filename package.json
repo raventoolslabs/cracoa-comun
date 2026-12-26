@@ -8,16 +8,16 @@
         "dev": "pnpm build:core && concurrently --kill-others --prefix none \"pnpm dev:api\" \"pnpm --filter web dev\"",
         "dev:api": "tsx watch --env-file-if-exists=.env src/index.ts",
         "build:core": "pnpm --filter @comun/core build",
-        "build": "pnpm build:core && tsc -p tsconfig.build.json && cp -r src/infrastructure/db/scripts dist/infrastructure/db/ && pnpm --filter web build",
+        "build": "pnpm build:core && tsc -p tsconfig.build.json && cp -r src/infrastructure/db/scripts dist/infrastructure/db/ && pnpm --filter web build && pnpm --filter extension build",
         "start": "node dist/index.js",
-        "lint": "eslint src tests packages/core network contracts/abi.ts",
+        "lint": "eslint src tests packages/core network extension contracts/abi.ts",
         "typecheck": "tsc --noEmit",
         "test": "tsx --test tests/*.test.ts packages/core/tests/*.test.ts",
         "contracts:abi": "forge build --root contracts && tsx contracts/abi.ts",
         "network:setup": "tsx network/setup.ts",
         "network:authority": "tsx network/authority.ts",
         "network:check": "tsx network/check.ts",
-        "check": "pnpm build:core && pnpm lint && pnpm typecheck && pnpm test && pnpm --filter web exec next typegen && pnpm --filter web exec tsc --noEmit"
+        "check": "pnpm build:core && pnpm lint && pnpm typecheck && pnpm test && pnpm --filter web exec next typegen && pnpm --filter web exec tsc --noEmit && pnpm --filter extension typecheck"
     },
     "engines": {
         "node": ">=24"
