@@ -60,10 +60,7 @@ export const verifyCertificate = async (csv: string, idNumber: string): Promise<
     const documentId = documentIdOf(csv);
     const code = await dniCode(idNumber, csv);
     const access = accessOf(code);
-    const [answer, registered] = await Promise.allSettled([
-        download(documentId, access),
-        readDocument(documentId),
-    ]);
+    const [answer, registered] = await Promise.allSettled([download(documentId, access), readDocument(documentId)]);
 
     // Sin la red no se sabe nada, tampoco que no coincida.
     if (registered.status === 'rejected') return { status: 'unavailable' };

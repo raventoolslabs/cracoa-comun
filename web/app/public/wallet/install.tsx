@@ -56,8 +56,8 @@ export function WalletInstall() {
         <>
             <h1 className="text-[30px] leading-[1.12] font-semibold text-balance sm:text-[38px]">Instala la cartera</h1>
             <p className="mt-3.5 max-w-[620px] text-base leading-relaxed text-ink-soft sm:text-[17px]">
-                Es una extensión del navegador que guarda tu identidad y te pide confirmar cada certificado. Necesitas un
-                ordenador con Chrome, Edge u otro navegador basado en Chromium.
+                Es una extensión del navegador que guarda tu identidad y te pide confirmar cada certificado. Necesitas
+                un ordenador con Chrome, Edge u otro navegador basado en Chromium.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <ButtonLink variant="primary" href={FILE} download className="h-11 w-full sm:w-auto sm:px-6">
