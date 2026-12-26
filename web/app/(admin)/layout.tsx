@@ -13,6 +13,7 @@ const APP = 'comun';
 const SECTIONS = [
     { href: '/', label: 'Organismos', paths: /^\/$|^\/organisms/ },
     { href: '/authorities', label: 'Entidades certificadoras', short: 'Entidades', paths: /^\/authorities/ },
+    { href: '/certificates', label: 'Certificados', paths: /^\/certificates/ },
     { href: '/announcements', label: 'Anuncios', paths: /^\/announcements/ },
 ];
 

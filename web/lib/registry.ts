@@ -27,6 +27,15 @@ const registrar = async () => organism(await client.readContract({ ...trust, fun
 
 const STATUS = ['unknown', 'active', 'revoked', 'expired'] as const;
 
+/** Lo que la red guarda de un documento, vigente o no. */
+export const readRecord = async (documentId: string) => {
+    const args = [BigInt(stringToHex(documentId))] as const;
+    const status = STATUS[await client.readContract({ ...documents, functionName: 'statusOf', args })];
+    if (status === 'unknown') return null;
+    const document = await client.readContract({ ...documents, functionName: 'getDocument', args });
+    return { ...document, status, organism: hexToString(document.organism) };
+};
+
 /** El documento con quien lo emitió, quien lo certifica y el registrador; solo el estado, si no está vigente. */
 export const readDocument = async (documentId: string) => {
     const args = [BigInt(stringToHex(documentId))] as const;

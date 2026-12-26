@@ -111,6 +111,8 @@ En `/comun`, con sesión de Cracoa y solo para los administradores de `COMUN_ADM
 
 - **Organismos:** darlos de alta o de baja, cambiar su clave y revocarla con fecha. Sus claves se crean en
   `network/data/keys` y su cuenta sale de las de reserva.
+- **Certificados:** se busca uno con su código, se ve su estado y se revoca, sin saber de quién es. No se puede deshacer.
+  El código no sale del navegador.
 - **Entidades certificadoras:** cada cambio lo propone una persona y lo firma otra. La red solo ve las dos cuentas del
   registrador, que están en el servidor: quien exige que sean dos usuarios de Cracoa es el backend, con la tabla
   `proposal`. Una propuesta hecha por otra vía no tiene autor y solo se puede rechazar.
