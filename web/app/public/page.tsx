@@ -6,6 +6,11 @@ export const metadata: Metadata = { title: 'Cracoa Común: comprueba un dato sin
 
 const SECTIONS = [
     {
+        title: 'Pedir un certificado',
+        text: 'Elige una persona ficticia y recibe su certificado de empadronamiento en tu cartera.',
+        href: '/public/certificate',
+    },
+    {
         title: 'Comprobar un anuncio',
         text: 'Con su código de verificación. Verás el documento completo y si es auténtico.',
         href: '/public/verify',

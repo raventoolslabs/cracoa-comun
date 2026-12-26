@@ -15,7 +15,7 @@ src/                 backend Hono
   app/               config.ts, use-cases/<agregado>/ y ports/
   domain/            entidades, value objects y errores
   infrastructure/    db (pg), chain (Besu), keys…
-packages/core/       @comun/core: TS puro, sin E/S (pqc, disclosure, csv)
+packages/core/       @comun/core: TS puro, sin E/S (pqc, disclosure, issuance, csv)
 packages/ui/         @comun/ui: tokens y piezas de interfaz (skill web-ui)
 web/                 Next con basePath /comun (skill web-ui)
 extension/           la wallet, extensión MV3 (skill web-ui)
@@ -70,8 +70,8 @@ tipos del driver. Cada adaptador trae su conversión entre la forma externa y la
 
 ### `packages/core/` (`@comun/core`)
 Lo que tienen que hacer igual el backend, el navegador de quien verifica y la extensión: ML-DSA-65 (`pqc`), árbol de
-Merkle y divulgación selectiva (`disclosure`), códigos CSV e identificador ENI (`csv`). **Sin E/S**: ni red, ni disco,
-ni `node:` que no exista en el navegador. El formato del árbol es el de `docs/formato-arbol.md`, que también implementa
+Merkle y divulgación selectiva (`disclosure`), lo que comparten emisor y cartera (`issuance`), códigos CSV e
+identificador ENI (`csv`). **Sin E/S**: ni red, ni disco, ni `node:` que no exista en el navegador. El formato del árbol es el de `docs/formato-arbol.md`, que también implementa
 `stark/`: si cambia uno, cambian los dos.
 
 ### `contracts/`, `network/`, `stark/`

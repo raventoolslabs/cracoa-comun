@@ -6,6 +6,28 @@ export class ValidationError extends Error {
     }
 }
 
+export type IssuanceErrorCode =
+    | 'invalid_request'
+    | 'invalid_grant'
+    | 'unsupported_grant_type'
+    | 'invalid_token'
+    | 'invalid_credential_request'
+    | 'unknown_credential_configuration'
+    | 'invalid_proof'
+    | 'invalid_nonce'
+    | 'temporarily_unavailable';
+
+// Emitir un certificado, con los códigos de OpenID4VCI y OAuth: los lee la cartera. El detalle no lleva datos de nadie.
+export class IssuanceError extends Error {
+    constructor(
+        readonly code: IssuanceErrorCode,
+        message: string = code,
+    ) {
+        super(message);
+        this.name = 'IssuanceError';
+    }
+}
+
 // La red no responde. Lo que no depende de ella sigue funcionando.
 export class ChainUnavailableError extends Error {
     constructor(cause: unknown) {

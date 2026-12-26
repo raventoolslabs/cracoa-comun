@@ -1,0 +1,312 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import { documentIdOf } from '@comun/core/csv';
+import { type CertificateKey, dniCode, type Field, rootOf } from '@comun/core/disclosure';
+import { createProof, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
+import { generateKeyPair, type KeyPair, ROOT_CONTEXT, verify } from '@comun/core/pqc';
+import { fingerprintOf, issueCertificate } from '@comun/core/x509';
+import { createMiddleware } from 'hono/factory';
+import { type AppDeps, createApp } from '../src/api/http/hono-app.js';
+import type { CertificateRepository } from '../src/app/ports/certificate.repository.js';
+import type { Chain, Hex } from '../src/app/ports/chain.port.js';
+import type { KeyStore } from '../src/app/ports/key-store.port.js';
+import type { IssuanceDeps } from '../src/app/use-cases/issuance/issuer.js';
+import { RegisterCertificatesHandler } from '../src/app/use-cases/issuance/register-certificates.handler.js';
+import { type Certificate, expiryOf } from '../src/domain/entities/certificate.js';
+import { CERTIFICATES, type Registry } from '../src/domain/entities/registry.js';
+import { MemoryOneTimeStore } from '../src/infrastructure/memory/one-time-store.js';
+import { PdfCertificatePrinter } from '../src/infrastructure/pdf/certificate.printer.js';
+import { FictionalResidents } from '../src/infrastructure/residents/fictional-residents.js';
+
+const ISSUER_URL = 'https://comun.example.org/comun/api/public/issuer';
+const NAME = 'Ayuntamiento de Madrid (simulado)';
+const ACCOUNT: Hex = '0x00000000000000000000000000000000000000a1';
+const authority = { code: 'PRB000003', name: 'Entidad (simulada)', ...generateKeyPair() };
+const wallet = generateKeyPair();
+
+let saved: Certificate[];
+let onChain: Map<string, Record<string, unknown>>;
+let batches: number;
+let chainFails: 'before' | 'after' | null;
+let custody: KeyPair[];
+let organism: Registry['organisms'][number];
+let deps: IssuanceDeps;
+let app: ReturnType<typeof createApp>;
+
+const keyOf = ({ publicKey }: KeyPair) => {
+    const [notBefore, notAfter] = [new Date('2026-01-01'), new Date('2036-01-01')];
+    const subject = { code: 'PRB000009', name: NAME };
+    const certificate = issueCertificate({ subject, publicKey, issuer: authority, notBefore, notAfter });
+    const hex: Hex = `0x${Buffer.from(certificate).toString('hex')}`;
+    return { certificate: hex, endorsement: '0x' as Hex, validFrom: 1n, validUntil: 0n, closure: 0 };
+};
+
+const certificates: CertificateRepository = {
+    create: async (certificate) => void saved.push(certificate),
+    unregistered: async (organization, now, limit) =>
+        saved
+            .filter((item) => item.organization === organization && !item.registeredAt && item.expiresAt > now)
+            .sort((a, b) => (a.documentId < b.documentId ? -1 : 1))
+            .slice(0, limit)
+            .map((item) => ({ ...item })),
+    complete: async ({ documentId }, done) =>
+        void Object.assign(saved.find((item) => item.documentId === documentId)!, done),
+};
+const chain = {
+    registry: async () => ({ organisms: [organism], authorities: [{ code: authority.code, removedAt: 0n }] }),
+    registeredAt: async (id: string) => (onChain.has(id) ? new Date() : null),
+    registerCertificates: async (account: Hex, entries: Parameters<Chain['registerCertificates']>[1]) => {
+        assert.equal(account, ACCOUNT);
+        if (chainFails === 'before') throw new Error('chain down');
+        // Como el contrato: si uno ya está, no entra ninguno.
+        assert.ok(entries.every(({ documentId }) => !onChain.has(documentId)), 'registered twice');
+        for (const { documentId, capturedOn, expiresAt, root } of entries) {
+            onChain.set(documentId, { capturedOn, expiresAt, root });
+        }
+        batches++;
+        if (chainFails === 'after') throw new Error('timeout');
+    },
+} as unknown as Chain;
+const keys = {
+    hasAccount: async () => true,
+    keyPair: async (publicKey: Uint8Array) =>
+        custody.find((pair) => Buffer.from(pair.publicKey).equals(publicKey)) ?? null,
+} as unknown as KeyStore;
+
+const start = (issuance: IssuanceDeps | null) =>
+    createApp({ issuance, mcpAuth: createMiddleware(async () => {}) } as unknown as AppDeps);
+
+beforeEach(() => {
+    [saved, onChain, batches, chainFails] = [[], new Map(), 0, null];
+    custody = [generateKeyPair()];
+    organism = {
+        code: 'PRB000009',
+        name: NAME,
+        account: ACCOUNT,
+        authority: authority.code,
+        keys: [keyOf(custody[0])],
+        documentTypes: CERTIFICATES,
+        documents: 0,
+        addedAt: 1n,
+        removedAt: 0n,
+    };
+    deps = {
+        organization: 'org-1',
+        issuer: organism.code,
+        issuerUrl: ISSUER_URL,
+        chain,
+        keys,
+        residents: new FictionalResidents(),
+        certificates,
+        printer: new PdfCertificatePrinter('https://comun.example.org'),
+        offers: new MemoryOneTimeStore(300),
+        tokens: new MemoryOneTimeStore(300),
+        nonces: new MemoryOneTimeStore(300),
+    };
+    app = start(deps);
+});
+
+const call = async (path: string, init: RequestInit = {}) => {
+    const response = await app.request(`/api/public/issuer${path}`, init);
+    assert.equal(response.headers.get('cache-control'), 'no-store', path);
+    return { status: response.status, body: await response.json() };
+};
+const post = (path: string, body?: unknown, headers: Record<string, string> = {}) =>
+    call(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+    });
+const offerTo = async (idNumber: string): Promise<string> => {
+    const { status, body } = await post('/offers', { idNumber });
+    assert.equal(status, 201);
+    assert.equal(body.credential_issuer, ISSUER_URL);
+    return body.grants[PRE_AUTHORIZED_CODE]['pre-authorized_code'];
+};
+const redeem = (code: string, grant = PRE_AUTHORIZED_CODE) =>
+    call('/token', {
+        method: 'POST',
+        body: new URLSearchParams({ grant_type: grant, 'pre-authorized_code': code }),
+    });
+const tokenFor = async (idNumber = '99999999R'): Promise<string> =>
+    (await redeem(await offerTo(idNumber))).body.access_token;
+const proof = async (issuer = ISSUER_URL) =>
+    createProof(wallet, { issuer, nonce: (await post('/nonce')).body.c_nonce });
+const claim = (token: string, jwt: string, configuration = 'empadronamiento') =>
+    post(
+        '/credential',
+        { credential_configuration_id: configuration, proofs: { jwt: [jwt] } },
+        { Authorization: `Bearer ${token}` },
+    );
+const issueTo = async (idNumber?: string): Promise<Credential> => {
+    const { status, body } = await claim(await tokenFor(idNumber), await proof());
+    assert.equal(status, 200, JSON.stringify(body));
+    return body.credentials[0].credential;
+};
+
+describe('issuing', () => {
+    it('gives the certificate to the wallet that proves its key', async () => {
+        const credential = await issueTo();
+        const fields = credential.fields.map(({ key, value, salt }) => ({
+            key,
+            value,
+            salt: new Uint8Array(Buffer.from(salt, 'base64')),
+        })) as Field<CertificateKey>[];
+        const value = Object.fromEntries(fields.map((field) => [field.key, field.value]));
+
+        assert.equal(value.name, 'Ana García López');
+        assert.equal(value.holder_key, fingerprintOf(wallet.publicKey));
+        assert.equal(value.dni_code, await dniCode('99999999R', credential.csv));
+        assert.deepEqual(credential.organism, { code: organism.code, name: NAME });
+        const signature = new Uint8Array(Buffer.from(credential.signature, 'base64'));
+        assert.ok(verify(signature, rootOf(fields), custody[0].publicKey, ROOT_CONTEXT));
+        assert.match(Buffer.from(credential.pdf, 'base64').toString('latin1'), /^%PDF-1\.7/);
+
+        const [{ documentId, capturedOn, expiresAt }] = saved;
+        assert.equal(documentId, documentIdOf(credential.csv));
+        assert.equal(value.issued_on, String(capturedOn));
+        assert.equal(credential.expires_at * 1000, expiresAt.getTime());
+    });
+
+    it('keeps neither the CSV, the PDF nor the DNI or NIE', async () => {
+        const { csv, pdf } = await issueTo('X0000000T');
+        const kept = JSON.stringify(saved);
+        for (const secret of [csv, pdf, 'X0000000T']) assert.ok(!kept.includes(secret));
+    });
+
+    it('accepts each code once', async () => {
+        const code = await offerTo('99999999R');
+        const first = await redeem(code);
+        assert.deepEqual(await redeem(code), { status: 400, body: { error: 'invalid_grant' } });
+
+        const jwt = await proof();
+        assert.equal((await claim(first.body.access_token, jwt)).status, 200);
+        assert.deepEqual(await claim(first.body.access_token, await proof()), {
+            status: 401,
+            body: { error: 'invalid_token' },
+        });
+        // El nonce, tampoco con otro token.
+        const token = await tokenFor();
+        assert.deepEqual(await claim(token, jwt), { status: 400, body: { error: 'invalid_nonce' } });
+        // Y ese token sigue valiendo.
+        assert.equal((await claim(token, await proof())).status, 200);
+        assert.equal(saved.length, 2);
+    });
+
+    it('issues once for two requests at the same time', async () => {
+        const token = await tokenFor();
+        const [a, b] = [await proof(), await proof()];
+        const results = await Promise.all([claim(token, a), claim(token, b)]);
+        assert.deepEqual(results.map(({ status }) => status).sort(), [200, 401]);
+        assert.equal(saved.length, 1);
+    });
+
+    it('rejects what expired', async (t) => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+        const code = await offerTo('99999999R');
+        const token = await tokenFor();
+        const jwt = await proof();
+        t.mock.timers.tick(299_000);
+        const late = await tokenFor();
+        t.mock.timers.tick(1_000);
+        assert.equal((await redeem(code)).body.error, 'invalid_grant');
+        assert.equal((await claim(token, await proof())).body.error, 'invalid_token');
+        assert.equal((await claim(late, jwt)).body.error, 'invalid_nonce');
+    });
+
+    it('rejects a proof for another issuer, altered or missing', async () => {
+        const token = await tokenFor();
+        const good = await proof();
+        const [header, payload, signature] = good.split('.');
+        const other = createProof(generateKeyPair(), { issuer: ISSUER_URL, nonce: 'x' });
+        const altered = [
+            await proof('https://other.example.org'),
+            `${header}.${payload}.${other.split('.')[2]}`,
+            `${other.split('.')[0]}.${payload}.${signature}`,
+            `${header}.${payload}`,
+            'nope',
+        ];
+        for (const jwt of altered) assert.equal((await claim(token, jwt)).body.error, 'invalid_proof');
+        assert.equal((await claim(token, good, 'other')).body.error, 'unknown_credential_configuration');
+        const empty = await post('/credential', {}, { Authorization: `Bearer ${token}` });
+        assert.equal(empty.body.error, 'invalid_credential_request');
+        assert.equal((await post('/credential', {})).status, 401);
+        assert.equal((await redeem('x', 'authorization_code')).body.error, 'unsupported_grant_type');
+        assert.equal((await call('/token', { method: 'POST' })).body.error, 'invalid_request');
+        assert.equal((await post('/offers', { idNumber: '12345678Z' })).status, 400);
+        assert.equal(saved.length, 0);
+    });
+
+    it('offers nothing if the organism could not register it', async () => {
+        const changes: Partial<typeof organism>[] = [{ removedAt: 5n }, { documentTypes: 1n }, { keys: [] }];
+        const good = organism;
+        for (const change of changes) {
+            organism = { ...good, ...change };
+            assert.equal((await post('/offers', { idNumber: '99999999R' })).status, 503);
+        }
+        [organism, custody] = [good, []];
+        assert.equal((await post('/offers', { idNumber: '99999999R' })).status, 503);
+
+        app = start(null);
+        assert.deepEqual(await call('/residents'), { status: 503, body: { error: 'temporarily_unavailable' } });
+    });
+
+    it('describes itself', async () => {
+        const { body } = await call('/openid-credential-issuer');
+        assert.equal(body.credential_issuer, ISSUER_URL);
+        assert.equal(body.credential_endpoint, `${ISSUER_URL}/credential`);
+        assert.equal((await call('/oauth-authorization-server')).body.token_endpoint, `${ISSUER_URL}/token`);
+        const { residents } = (await call('/residents')).body;
+        assert.deepEqual(Object.keys(residents[0]), ['idNumber', 'name']);
+    });
+
+    it('expires when a day starts in Spain, also across the clock change', () => {
+        assert.equal(expiryOf(20261226).toISOString(), '2027-03-25T23:00:00.000Z');
+        assert.equal(expiryOf(20270101).toISOString(), '2027-03-31T22:00:00.000Z');
+    });
+});
+
+describe('registering', () => {
+    const register = () => new RegisterCertificatesHandler(deps).execute();
+
+    it('takes them together, in an order that says nothing, and with nothing personal', async () => {
+        await issueTo('99999999R');
+        await issueTo('X0000000T');
+        await issueTo('00000000T');
+        await register();
+        await register();
+
+        assert.equal(batches, 1);
+        assert.deepEqual([...onChain.keys()], saved.map(({ documentId }) => documentId).sort());
+        assert.ok(saved.every(({ registeredAt }) => registeredAt));
+        for (const { documentId, capturedOn, expiresAt, root } of saved) {
+            assert.deepEqual(onChain.get(documentId), { capturedOn, expiresAt, root });
+        }
+    });
+
+    it('carries on where it stopped, without registering twice', async () => {
+        await issueTo();
+        for (const moment of ['before', 'after'] as const) {
+            chainFails = moment;
+            await assert.rejects(register());
+            assert.equal(saved[0].registeredAt, null);
+        }
+        chainFails = null;
+        await register();
+        assert.ok(saved[0].registeredAt);
+        assert.equal(batches, 1);
+    });
+
+    it('signs again if the key changed, and leaves out what expired', async () => {
+        await issueTo();
+        await issueTo();
+        saved[1].expiresAt = new Date(0);
+        custody.push(generateKeyPair());
+        organism = { ...organism, keys: [keyOf(custody[1])] };
+        await register();
+
+        assert.ok(verify(saved[0].signature, saved[0].root, custody[1].publicKey, ROOT_CONTEXT));
+        assert.equal(onChain.size, 1);
+        assert.equal(saved[1].registeredAt, null);
+    });
+});

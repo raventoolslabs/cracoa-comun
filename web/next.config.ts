@@ -9,6 +9,16 @@ const nextConfig: NextConfig = {
     transpilePackages: ['@comun/ui'],
     // Desde la raíz del workspace: el servidor queda en web/server.js.
     outputFileTracingRoot: path.join(import.meta.dirname, '..'),
+    // OpenID4VCI pide los metadatos del emisor entre el dominio y la ruta de su identificador, fuera de /comun.
+    // Redirige porque Next no reescribe hacia dentro desde fuera del basePath.
+    redirects: async () => [
+        {
+            source: '/.well-known/:document(openid-credential-issuer|oauth-authorization-server)/comun/api/public/issuer',
+            destination: '/comun/api/public/issuer/:document',
+            basePath: false,
+            permanent: false,
+        },
+    ],
 };
 
 export default nextConfig;

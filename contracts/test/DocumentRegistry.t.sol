@@ -66,6 +66,21 @@ contract DocumentRegistryTest is Test {
 
     // --- Registro ---
 
+    /// Los que manda como mucho el emisor (register-certificates.handler.ts), en la mitad del gas de un bloque.
+    function test_AFullBatchFitsInABlock() public {
+        DocumentRegistry.Entry[] memory entries = new DocumentRegistry.Entry[](100);
+        for (uint256 i; i < 100; i++) {
+            bytes30 id =
+                bytes30(abi.encodePacked("0000000000000000000000000000", uint8(48 + i / 10), uint8(48 + i % 10)));
+            entries[i] = DocumentRegistry.Entry(id, CERTIFICATE, TODAY, START + 90 days, ROOT);
+        }
+        vm.prank(city);
+        uint256 before = gasleft();
+        registry.registerBatch(entries);
+        assertLt(before - gasleft(), 15_000_000);
+        assertEq(registry.balanceOf(city), 100);
+    }
+
     function test_BatchBelongsToTheOrganism() public {
         DocumentRegistry.Entry[] memory entries = new DocumentRegistry.Entry[](2);
         entries[0] = DocumentRegistry.Entry(ID, CERTIFICATE, TODAY, 0, ROOT);

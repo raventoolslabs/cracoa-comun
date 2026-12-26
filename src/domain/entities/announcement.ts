@@ -43,6 +43,9 @@ export const isoDay = (day: number): string => String(day).replace(/^(\d{4})(\d{
 export const longDate = (date: Date): string =>
     date.toLocaleDateString('es', { timeZone: TIME_ZONE, dateStyle: 'long' });
 
+/** La fecha larga de un día YYYYMMDD. A mediodía: el mismo día en cualquier huso de España. */
+export const longDay = (day: number): string => longDate(new Date(`${isoDay(day)}T12:00:00Z`));
+
 export const numberOf = ({ number, capturedOn }: Pick<Announcement, 'number' | 'capturedOn'>): string =>
     `${number}/${Math.floor(capturedOn / 10_000)}`;
 

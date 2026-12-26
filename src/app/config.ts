@@ -14,11 +14,15 @@ export interface Config {
     keysPath: string;
     adminOrganization: string;
     publicUrl: string | null;
+    issuer: string | null;
 }
 
 export const loadConfig = (): Config => {
     const appSecret = required('CRACOA_APP_SECRET');
     if (appSecret.length < 32) throw new Error('CRACOA_APP_SECRET must be at least 32 characters');
+
+    const issuer = process.env.COMUN_ISSUER?.trim() || null;
+    if (issuer && !/^[A-Z0-9]{9}$/.test(issuer)) throw new Error('COMUN_ISSUER must be a 9 character organism code');
 
     return {
         port: Number(process.env.PORT || 6303),
@@ -31,9 +35,14 @@ export const loadConfig = (): Config => {
         adminOrganization: required('COMUN_ADMIN_ORGANIZATION'),
         // Queda escrita para siempre en los anuncios y en la red: sin ella no se publica ninguno.
         publicUrl: process.env.COMUN_PUBLIC_URL?.trim() || null,
+        // El organismo que emite los certificados. Sin él no se emite ninguno.
+        issuer,
     };
 };
 
 // Fijos: los mismos que tiene la app en CRACOA_APPS de Cracoa.
 export const APP_SLUG = 'comun';
 export const APP_NAME = 'Cracoa Común';
+
+/** Lo que duran la oferta, el token y el nonce al pedir un certificado. */
+export const TOKEN_SECONDS = 300;

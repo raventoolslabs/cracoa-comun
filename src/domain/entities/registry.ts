@@ -43,7 +43,8 @@ export type ProposedChange =
     | { type: 'remove'; code: string };
 
 /** TD11, certificado. */
-export const CERTIFICATES = 1n << 11n;
+export const CERTIFICATE = 11;
+export const CERTIFICATES = 1n << BigInt(CERTIFICATE);
 
 /** Lo que tiene que cumplir quien se da de alta; null, si está bien. */
 export const holderProblem = ({ code, name }: { code: string; name: string }): string | null => {

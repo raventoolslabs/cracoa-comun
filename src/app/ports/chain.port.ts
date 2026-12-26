@@ -43,6 +43,11 @@ export interface Chain {
     /** Quien publica el boletín, con su clave en vigor. */
     bulletin(): Promise<KeyHolder>;
     registerAnnouncement(entry: { csv: string; capturedOn: number; pdfHash: Uint8Array; url: string }): Promise<void>;
+    /** Un lote de certificados, con la cuenta de quien los emite. O entran todos o ninguno. */
+    registerCertificates(
+        account: Hex,
+        entries: { documentId: string; capturedOn: number; expiresAt: Date; root: Uint8Array }[],
+    ): Promise<void>;
     /** Cuándo se registró un documento, o null si no está. */
     registeredAt(documentId: string): Promise<Date | null>;
 }

@@ -170,6 +170,21 @@ Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hec
 - Con la red apagada, el resultado es «No se puede comprobar ahora».
 - `/comun/public/organisms` enseña los organismos, las entidades certificadoras y las huellas de sus claves.
 
+## Fase 3: emisor
+
+En `/comun/public/certificate` se elige una persona del padrón ficticio y su certificado de empadronamiento llega a la
+cartera. Lo emite el organismo de `COMUN_ISSUER`: hay que darlo de alta antes en la administración, con permiso para
+certificados. Sin esa variable no se emite ninguno.
+
+- **Protocolo:** OpenID4VCI 1.0, solo con código pre-autorizado. Las rutas cuelgan de `/comun/api/public/issuer` y los
+  metadatos están en `/.well-known/openid-credential-issuer/comun/api/public/issuer`. El formato del certificado es propio
+  ([docs/formato-arbol.md](docs/formato-arbol.md)).
+- **Qué se guarda:** los datos del certificado con sus sales, su raíz y la firma (`app_comun.certificate`). El código de
+  verificación y el PDF solo los recibe la persona: si los pierde, pide otro certificado.
+- **La red:** cada cinco minutos se registran juntos los pendientes, solo con su identificador, el día, la caducidad y la
+  raíz. Hasta entonces el certificado está «En preparación». Caduca a los 90 días.
+- **Las ofertas** duran cinco minutos, valen una vez y están en memoria: al reiniciar `comun-api` hay que pedirlo otra vez.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:

@@ -1,10 +1,11 @@
 'use client';
 
-import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { parseCsv } from '@comun/core/csv';
 import { Alert, Badge, Button, ButtonLink } from '@comun/ui/components';
 import { day, shortName } from '../../../lib/format';
 import { type Verification, verifyAnnouncement } from '../../../lib/verify-announcement';
+import { Heading, Outcome } from '../outcome';
 import { Checks } from './checks';
 import { Paper } from './paper';
 
@@ -120,18 +121,6 @@ function Result({ csv }: { csv: string }) {
     return <Other result={result} retry={retry} />;
 }
 
-/** El resultado sustituye a lo que había: el foco va a él para que un lector de pantalla lo anuncie. */
-function Heading({ children, className }: { children: string; className: string }) {
-    const ref = useRef<HTMLHeadingElement>(null);
-    useEffect(() => ref.current?.focus(), []);
-
-    return (
-        <h1 ref={ref} tabIndex={-1} className={`font-semibold text-balance outline-none ${className}`}>
-            {children}
-        </h1>
-    );
-}
-
 function Authentic({ csv, result }: { csv: string; result: Extract<Verification, { status: 'authentic' }> }) {
     return (
         <div data-wide>
@@ -194,6 +183,13 @@ function Other({ result, retry }: { result: Exclude<Verification, { status: 'aut
             text: 'El anuncio existe, pero su registro en la red aún no está listo. Suele tardar menos de un minuto.',
             action: again,
         },
+        certificate: {
+            tone: 'neutral' as const,
+            icon: 'clock' as const,
+            title: 'Es un certificado',
+            text: 'Pronto podrás comprobarlo aquí, con el DNI o NIE de la persona. Por ahora solo se comprueban anuncios.',
+            action: <Button onClick={another}>Comprobar otro</Button>,
+        },
         unavailable: {
             tone: 'warning' as const,
             icon: 'offline' as const,
@@ -203,14 +199,5 @@ function Other({ result, retry }: { result: Exclude<Verification, { status: 'aut
         },
     }[result.status];
 
-    return (
-        <div className="flex gap-4">
-            <Badge tone={view.tone} icon={view.icon} />
-            <div className="min-w-0">
-                <Heading className="text-[26px] leading-[1.15] sm:text-3xl">{view.title}</Heading>
-                <p className="mt-2 max-w-[520px] text-[15px] leading-relaxed text-ink-soft">{view.text}</p>
-                <div className="mt-4">{view.action}</div>
-            </div>
-        </div>
-    );
+    return <Outcome {...view} />;
 }
