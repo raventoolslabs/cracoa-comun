@@ -181,7 +181,7 @@ certificados. Sin esa variable no se emite ninguno.
   ([docs/formato-arbol.md](docs/formato-arbol.md)).
 - **Qué se guarda:** los datos del certificado con sus sales, su raíz y la firma (`app_comun.certificate`). El código de
   verificación y el PDF solo los recibe la persona: si los pierde, pide otro certificado.
-- **La red:** cada cinco minutos se registran juntos los pendientes, solo con su identificador, el día, la caducidad y la
+- **La red:** cada minuto se registran juntos los pendientes, solo con su identificador, el día, la caducidad y la
   raíz. Hasta entonces el certificado está «En preparación». Caduca a los 90 días.
 - **Las ofertas** duran cinco minutos, valen una vez y están en memoria: al reiniciar `comun-api` hay que pedirlo otra vez.
 

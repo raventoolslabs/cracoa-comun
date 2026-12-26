@@ -33,8 +33,9 @@ const every = (minutes: number, name: string, task: { execute(): Promise<void> }
 
 if (tasks) {
     every(1, 'Bulletin', tasks.publish);
-    // Por lotes: cuanto más junta, menos dice la hora de un registro sobre quién pidió qué.
-    if (tasks.register) every(5, 'Certificates', tasks.register);
+    // Por lotes: cuantos más junta, menos dice la hora de un registro sobre quién pidió qué.
+    // ponytail: un minuto, para no esperar en las pruebas; con personas reales, bastante más.
+    if (tasks.register) every(1, 'Certificates', tasks.register);
 } else {
     console.warn('COMUN_PUBLIC_URL is not set: the bulletin will not publish anything');
 }
