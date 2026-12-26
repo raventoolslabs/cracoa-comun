@@ -13,3 +13,20 @@ export class ChainUnavailableError extends Error {
         this.name = 'ChainUnavailableError';
     }
 }
+
+const REJECTIONS: Record<string, string> = {
+    AlreadyRegistered: 'Ese código o esa cuenta ya están en el registro.',
+    Inactive: 'Ya está de baja en el registro.',
+    InvalidDate: 'La fecha tiene que estar dentro de la vigencia de la clave.',
+    NotPending: 'Esa propuesta ya está resuelta.',
+    SameSigner: 'Tiene que firmar otra persona.',
+    Unknown: 'No está en el registro.',
+};
+
+// Un contrato no acepta la operación: lo que se pide no encaja con el estado del registro.
+export class RegistryRejection extends Error {
+    constructor(readonly reason: string) {
+        super(REJECTIONS[reason] ?? 'El registro no acepta esta operación.');
+        this.name = 'RegistryRejection';
+    }
+}

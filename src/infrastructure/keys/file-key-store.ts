@@ -18,8 +18,7 @@ export class FileKeyStore implements KeyStore {
     /** Solo para el adaptador de la red. */
     async account(address: Hex): Promise<PrivateKeyAccount | null> {
         for (const file of await this.files('.key')) {
-            // Con nonceManager, dos envíos a la vez de la misma cuenta no se pisan.
-            const account = privateKeyToAccount((await this.read(file, /^0x[0-9a-f]{64}$/)) as Hex, { nonceManager });
+            const account = await this.readAccount(file);
             if (account.address.toLowerCase() === address.toLowerCase()) return account;
         }
         return null;
@@ -27,6 +26,11 @@ export class FileKeyStore implements KeyStore {
 
     async hasAccount(address: Hex): Promise<boolean> {
         return (await this.account(address)) !== null;
+    }
+
+    async reserveAccounts(): Promise<Hex[]> {
+        const files = (await this.files('.key')).filter((file) => file.startsWith('reserve-'));
+        return Promise.all(files.map(async (file) => (await this.readAccount(file)).address));
     }
 
     async keyPair(publicKey: Uint8Array): Promise<KeyPair | null> {
@@ -50,6 +54,11 @@ export class FileKeyStore implements KeyStore {
             { flag: 'wx', mode: 0o600, flush: true },
         );
         return keys;
+    }
+
+    private async readAccount(file: string): Promise<PrivateKeyAccount> {
+        // Con nonceManager, dos envíos a la vez de la misma cuenta no se pisan.
+        return privateKeyToAccount((await this.read(file, /^0x[0-9a-f]{64}$/)) as Hex, { nonceManager });
     }
 
     private async files(extension: string): Promise<string[]> {

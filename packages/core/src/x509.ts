@@ -139,6 +139,20 @@ export const issueCertificate = (request: CertificateRequest): Uint8Array => {
     );
 };
 
+/** El certificado como fichero de texto, que es como se intercambia. */
+export const toPem = (der: Uint8Array): string =>
+    `-----BEGIN CERTIFICATE-----\n${btoa(String.fromCharCode(...der)).replace(/.{64}(?=.)/g, '$&\n')}\n-----END CERTIFICATE-----\n`;
+
+/** El primer certificado de un fichero PEM, o null si no hay ninguno. */
+export const fromPem = (text: string): Uint8Array | null => {
+    const body = /-----BEGIN CERTIFICATE-----([A-Za-z0-9+/=\s]+)-----END CERTIFICATE-----/.exec(text)?.[1];
+    try {
+        return body ? Uint8Array.from(atob(body.replace(/\s/g, '')), (char) => char.charCodeAt(0)) : null;
+    } catch {
+        return null;
+    }
+};
+
 const holderOf = (name: Name): CertificateHolder => {
     const attribute = (type: string): string => {
         const found = name.flatMap((part) => part.filter((item) => item.type === type));

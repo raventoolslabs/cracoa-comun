@@ -1,4 +1,5 @@
 import type { AuthorityChange } from '../../domain/entities/announcement.js';
+import type { ProposedChange, Registry } from '../../domain/entities/registry.js';
 
 export type Hex = `0x${string}`;
 
@@ -21,6 +22,21 @@ export interface Chain {
     keyHolders(): Promise<KeyHolder[]>;
     /** Con quién arrancó el registro: el registrador, el boletín y la primera entidad certificadora. */
     genesis(): Promise<{ startedAt: Date; holders: { code: string; name: string; publicKey: Uint8Array }[] }>;
+    registry(): Promise<Registry>;
+    pendingProposals(): Promise<{ id: number; change: ProposedChange }[]>;
+    /** Firma la primera persona. Devuelve el número de la propuesta. */
+    propose(change: ProposedChange): Promise<number>;
+    /** Firma la segunda: el cambio se aplica. */
+    confirm(proposal: number): Promise<void>;
+    reject(proposal: number): Promise<void>;
+    /** Las cuatro siguientes escriben con la cuenta de la entidad que certifica al organismo. */
+    addOrganism(
+        authority: Hex,
+        organism: { code: string; name: string; account: Hex; documentTypes: bigint; certificate: Uint8Array },
+    ): Promise<void>;
+    setOrganismKey(authority: Hex, code: string, certificate: Uint8Array): Promise<void>;
+    revokeOrganismKey(authority: Hex, code: string, key: number, since: bigint): Promise<void>;
+    removeOrganism(authority: Hex, code: string): Promise<void>;
     proposalCount(): Promise<number>;
     /** El cambio de una propuesta, o null si no llegó a confirmarse. */
     confirmedChange(proposal: number): Promise<AuthorityChange | null>;
