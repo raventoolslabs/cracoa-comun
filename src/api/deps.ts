@@ -20,10 +20,12 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
     const cracoa = createCracoa({ apiUrl: config.cracoaApiUrl, slug: APP_SLUG, secret: config.appSecret });
     const keys = new FileKeyStore(config.keysPath);
     const chain = new BesuAdapter(config.besuUrl, keys);
+    const certificates = new PgCertificateRepository(pool);
     const { issuer, publicUrl } = config;
 
     return {
         announcements: new PgAnnouncementRepository(pool),
+        certificates,
         chain,
         keys,
         proposals: new PgProposalRepository(pool),
@@ -36,7 +38,7 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
                       chain,
                       keys,
                       residents: new FictionalResidents(),
-                      certificates: new PgCertificateRepository(pool),
+                      certificates,
                       printer: new PdfCertificatePrinter(publicUrl),
                       offers: new MemoryOneTimeStore(TOKEN_SECONDS),
                       tokens: new MemoryOneTimeStore(TOKEN_SECONDS),

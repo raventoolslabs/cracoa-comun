@@ -2,8 +2,10 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { AppDeps } from '../hono-app.js';
+import { attemptLimit } from '../middlewares/attempt-limit.middleware.js';
 import { AnnouncementSummary } from '../../../app/ports/announcement.repository.js';
 import { ReadContractHandler } from '../../../app/use-cases/registry/read-contract.handler.js';
+import { DiscloseCertificateHandler } from '../../../app/use-cases/verification/disclose-certificate.handler.js';
 import { isoDay, numberOf } from '../../../domain/entities/announcement.js';
 import { ValidationError } from '../../../domain/errors.js';
 
@@ -13,6 +15,8 @@ const ethCall = z.object({
     method: z.literal('eth_call'),
     params: z.tuple([z.strictObject({ to: z.string(), data: z.string() }), z.literal('latest')]),
 });
+
+const accessBody = z.object({ access: z.string().regex(/^[0-9a-f]{64}$/) });
 
 const summaryOf = (announcement: AnnouncementSummary) => ({
     documentId: announcement.documentId,
@@ -25,9 +29,11 @@ const summaryOf = (announcement: AnnouncementSummary) => ({
 
 const base64 = (bytes: Uint8Array | null) => bytes && Buffer.from(bytes).toString('base64');
 
-/** Sin sesión. El límite de peticiones por IP lo pone Caddy (README, «Dominio público»). */
-export const publicRoutes = ({ chain, announcements, adminOrganization }: AppDeps) => {
+/** Sin sesión. */
+export const publicRoutes = ({ chain, announcements, certificates, adminOrganization }: AppDeps) => {
     const read = new ReadContractHandler(chain);
+    const disclose = new DiscloseCertificateHandler(certificates, adminOrganization);
+    const attempts = attemptLimit();
 
     return (
         new Hono()
@@ -50,6 +56,23 @@ export const publicRoutes = ({ chain, announcements, adminOrganization }: AppDep
                     'Content-Type': 'application/pdf',
                     'Content-Disposition': `inline; filename="anuncio-${numberOf(found).replace('/', '-')}.pdf"`,
                     'X-Content-Type-Options': 'nosniff',
+                });
+            })
+            // En el cuerpo y no en la ruta: así el acceso no queda en los registros de nadie.
+            .post('/certificates/:documentId/disclosure', attempts, bodyLimit({ maxSize: 1024 }), async (c) => {
+                c.header('Cache-Control', 'no-store');
+                const body = accessBody.safeParse(await c.req.json().catch(() => null));
+                if (!body.success) throw new ValidationError('The access is missing');
+
+                const found = await disclose.execute(c.req.param('documentId'), body.data.access);
+                if (!found) return c.json({ error: 'Certificate not found', code: 'NOT_FOUND' }, 404);
+                return c.json({
+                    disclosures: found.disclosures.map(({ salt, path, ...item }) => ({
+                        ...item,
+                        salt: base64(salt),
+                        path: path.map(base64),
+                    })),
+                    signature: base64(found.signature),
                 });
             })
             // JSON-RPC reducido: el navegador que comprueba usa viem como si hablara con un nodo.

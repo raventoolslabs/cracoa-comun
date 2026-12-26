@@ -115,3 +115,15 @@ export const dniCode = async (idNumber: string, csv: string): Promise<string> =>
     const salt = sha256(new Uint8Array([...DNI_CODE_PREFIX, ...utf8ToBytes(csv)])).slice(0, SALT_LENGTH);
     return bytesToHex(await argon2idAsync(utf8ToBytes(idNumber), salt, { t: 3, m: 65_536, p: 4, dkLen: 32 }));
 };
+
+const ACCESS_PREFIX = utf8ToBytes('cracoa-comun:access:v1:');
+
+/**
+ * Lo que envía quien comprueba para que el servidor le dé los datos: demuestra que conoce el CSV y el DNI o NIE sin decirlos.
+ * El identificador del documento no basta, porque en la red lo ve cualquiera.
+ */
+export const accessOf = (code: string): string =>
+    bytesToHex(sha256(new Uint8Array([...ACCESS_PREFIX, ...utf8ToBytes(code)])));
+
+/** Lo que recibe quien comprueba un certificado, y nada más. */
+export const DISCLOSED_KEYS = ['municipality', 'dni_code'] as const satisfies readonly CertificateKey[];

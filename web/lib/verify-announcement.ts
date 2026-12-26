@@ -1,10 +1,5 @@
 import { documentIdOf } from '@comun/core/csv';
-import {
-    type AnnouncementFailure,
-    checkAnnouncement,
-    type PrintedAnnouncement,
-    readAnnouncement,
-} from '@comun/core/trust';
+import { checkAnnouncement, type Failure, type PrintedAnnouncement, readAnnouncement } from '@comun/core/trust';
 import { PUBLIC_API, readDocument } from './registry';
 
 export type Verification =
@@ -17,14 +12,16 @@ export type Verification =
           registeredAt: Date;
           printed: PrintedAnnouncement | null;
       }
-    | { status: 'mismatch'; failure: AnnouncementFailure | null }
-    | { status: 'revoked' }
+    | { status: 'mismatch'; failure: Failure }
+    // null, si no se sabe qué documento era.
+    | { status: 'revoked'; certificate: boolean | null }
     | { status: 'preparing' }
-    | { status: 'certificate' }
+    // El boletín no lo tiene: es de un certificado, o no existe.
+    | { status: 'other' }
     | { status: 'unavailable' };
 
-/** El tipo documental TD11 del ENI. */
-const CERTIFICATE = 11;
+/** El tipo documental de los anuncios en la red (DocumentRegistry.PUBLICATION). */
+const ANNOUNCEMENT = 8;
 
 interface Published {
     signature: string | null;
@@ -56,12 +53,16 @@ export const verifyAnnouncement = async (csv: string): Promise<Verification> => 
     // Sin la red no se sabe si sigue vigente.
     if (registered.status === 'rejected') return { status: 'unavailable' };
     const entry = registered.value;
-    if (entry.status === 'revoked' || entry.status === 'expired') return { status: 'revoked' };
+    if (entry.status === 'revoked' || entry.status === 'expired') {
+        return { status: 'revoked', certificate: published.status === 'fulfilled' ? !file : null };
+    }
     if (published.status === 'rejected') return { status: 'unavailable' };
-    if (entry.status !== 'active') return file ? { status: 'preparing' } : { status: 'mismatch', failure: null };
-    if (!file && entry.document.documentType === CERTIFICATE) return { status: 'certificate' };
-    // Está en la red, pero el boletín no da el documento: no hay qué comprobar.
-    if (!file) return { status: 'unavailable' };
+    if (!file) {
+        // Un anuncio que está en la red y el boletín no da: no hay qué comprobar.
+        const missing = entry.status === 'active' && entry.document.documentType === ANNOUNCEMENT;
+        return { status: missing ? 'unavailable' : 'other' };
+    }
+    if (entry.status !== 'active') return { status: 'preparing' };
 
     const { document, organism, authority } = entry;
     const failure = checkAnnouncement({ csv, ...file, ...entry });

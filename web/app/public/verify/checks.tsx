@@ -42,7 +42,7 @@ export function Checks({
     );
 }
 
-const Check = ({ title, text }: { title: string; text: string }) => (
+export const Check = ({ title, text }: { title: string; text: string }) => (
     <li className="flex gap-2.5">
         <span className="mt-0.5 text-brand">
             <Icon name="check" />
