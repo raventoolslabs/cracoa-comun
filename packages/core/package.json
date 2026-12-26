@@ -23,6 +23,10 @@
         "./x509": {
             "types": "./dist/x509.d.ts",
             "default": "./dist/x509.js"
+        },
+        "./disclosure": {
+            "types": "./dist/disclosure.d.ts",
+            "default": "./dist/disclosure.js"
         }
     },
     "files": [
