@@ -1,4 +1,5 @@
 import { formatCsv, verificationQr } from '@comun/core/csv';
+import { announcementXmp } from '@comun/core/trust';
 import PDFDocument from 'pdfkit';
 import type { AnnouncementPrinter } from '../../app/ports/announcement-printer.port.js';
 import { isoDay, longDate, type NewAnnouncement, numberOf } from '../../domain/entities/announcement.js';
@@ -25,6 +26,8 @@ export class PdfAnnouncementPrinter implements AnnouncementPrinter {
     async print(announcement: NewAnnouncement): Promise<Uint8Array> {
         const { title, body, fingerprints, csv, capturedOn } = announcement;
         const doc = new PDFDocument({
+            // Desde la 1.4 lleva metadatos XMP.
+            pdfVersion: '1.7',
             size: 'A4',
             margin: MARGIN,
             lang: 'es',
@@ -34,6 +37,12 @@ export class PdfAnnouncementPrinter implements AnnouncementPrinter {
         const chunks: Buffer[] = [];
         const finished = new Promise<void>((resolve, reject) => doc.on('end', resolve).on('error', reject));
         doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+
+        const number = numberOf(announcement);
+        const publishedOn = isoDay(capturedOn);
+        doc.appendXML(
+            announcementXmp({ number, publishedOn, title, body, fingerprints, csv, publicUrl: this.publicUrl }),
+        );
 
         const width = doc.page.width - MARGIN * 2;
         const rule = (y: number, color: string, thickness: number) =>
@@ -49,14 +58,14 @@ export class PdfAnnouncementPrinter implements AnnouncementPrinter {
 
         const top = MARGIN + 50;
         doc.fillColor(INK).fontSize(11).text('Boletín Común (simulado)', MARGIN, top);
-        doc.font('Helvetica').text(`N.º ${numberOf(announcement)}`, MARGIN, top, { width, align: 'right' });
+        doc.font('Helvetica').text(`N.º ${number}`, MARGIN, top, { width, align: 'right' });
         rule(top + 22, INK, 1.5);
 
         doc.font('Helvetica-Bold')
             .fontSize(20)
             .text(title, MARGIN, top + 44, { width });
         // A mediodía: el mismo día en cualquier huso de España.
-        const date = longDate(new Date(`${isoDay(capturedOn)}T12:00:00Z`));
+        const date = longDate(new Date(`${publishedOn}T12:00:00Z`));
         doc.moveDown(0.3).font('Helvetica').fontSize(11).fillColor(MUTE).text(date);
         doc.moveDown(1.2).fillColor(SOFT).text(body, { width, lineGap: 4 });
 

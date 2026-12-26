@@ -20,6 +20,10 @@
             "types": "./dist/contracts.d.ts",
             "default": "./dist/contracts.js"
         },
+        "./trust": {
+            "types": "./dist/trust.d.ts",
+            "default": "./dist/trust.js"
+        },
         "./x509": {
             "types": "./dist/x509.d.ts",
             "default": "./dist/x509.js"

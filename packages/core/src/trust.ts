@@ -1,0 +1,145 @@
+import { hexToBytes } from '@noble/hashes/utils.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { anchorDigest, verifyAnchor } from './anchor.js';
+import { documentIdOf } from './csv.js';
+import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, verify } from './pqc.js';
+import { type CertificateInfo, isIssuedBy, readCertificate } from './x509.js';
+
+// Las comprobaciones que hace quien verifica, con lo que da la red. El contrato solo controla quién escribe: que las firmas
+// valgan se decide aquí.
+
+type Hex = `0x${string}`;
+
+/** Una clave como la guarda TrustRegistry: vale en [validFrom, validUntil), con 0 si sigue abierta. */
+export interface RegisteredKey {
+    certificate: Hex;
+    endorsement: Hex;
+    validFrom: bigint;
+    validUntil: bigint;
+}
+
+export interface KeyOwner {
+    /** Los 9 caracteres DIR3. */
+    code: string;
+    keys: readonly RegisteredKey[];
+}
+
+const bytes = (hex: Hex): Uint8Array => hexToBytes(hex.slice(2));
+
+export const keyAt = <K extends RegisteredKey>(keys: readonly K[], at: bigint): K | null =>
+    keys.find(({ validFrom, validUntil }) => validFrom <= at && (validUntil === 0n || at < validUntil)) ?? null;
+
+const readFor = (code: string, key: RegisteredKey, at: bigint): CertificateInfo | null => {
+    const info = readCertificate(bytes(key.certificate));
+    const time = Number(at) * 1000;
+    return info?.subject.code === code && info.notBefore.getTime() <= time && time <= info.notAfter.getTime()
+        ? info
+        : null;
+};
+
+/** La clave de una entidad certificadora en un momento, si el registrador firmó su inscripción. */
+export const acceptedAuthorityKey = (
+    authority: KeyOwner,
+    registrar: KeyOwner,
+    at: bigint,
+): { certificate: Uint8Array } | null => {
+    const key = keyAt(authority.keys, at);
+    if (!key || !readFor(authority.code, key, at)?.isAuthority) return null;
+
+    const registrarKey = keyAt(registrar.keys, key.validFrom);
+    const signer = registrarKey && readFor(registrar.code, registrarKey, key.validFrom);
+    const certificate = bytes(key.certificate);
+    return signer && verify(bytes(key.endorsement), certificate, signer.publicKey, AUTHORITY_CONTEXT)
+        ? { certificate }
+        : null;
+};
+
+/** La clave de un organismo en un momento, si la certificó una entidad aceptada cuando se inscribió. */
+export const trustedOrganismKey = (
+    organism: KeyOwner,
+    authority: KeyOwner,
+    registrar: KeyOwner,
+    at: bigint,
+): Uint8Array | null => {
+    const key = keyAt(organism.keys, at);
+    const info = key && readFor(organism.code, key, at);
+    const issuer = key && acceptedAuthorityKey(authority, registrar, key.validFrom);
+    return info && issuer && isIssuedBy(bytes(key.certificate), issuer.certificate) ? info.publicKey : null;
+};
+
+export interface AnnouncementEvidence {
+    csv: string;
+    pdf: Uint8Array;
+    signature: Uint8Array | null;
+    /** El .ots y la cabecera del bloque; null mientras el sello está pendiente. */
+    proof: Uint8Array | null;
+    blockHeader: Uint8Array | null;
+    /** Lo que dice DocumentRegistry. */
+    document: { csv: string; contentHash: Hex; registeredAt: bigint };
+    organism: KeyOwner;
+    authority: KeyOwner;
+    registrar: KeyOwner;
+}
+
+/** Qué falla: el documento no es el registrado, no lo firmó su organismo o nadie responde de esa clave. */
+export type AnnouncementFailure = 'content' | 'issuer' | 'signature';
+
+export const checkAnnouncement = (evidence: AnnouncementEvidence): AnnouncementFailure | null => {
+    const { csv, pdf, signature, document, organism, authority, registrar } = evidence;
+    const hash = bytes(document.contentHash);
+    if (document.csv !== csv || !sha256(pdf).every((byte, i) => byte === hash[i])) return 'content';
+
+    const publicKey = trustedOrganismKey(organism, authority, registrar, document.registeredAt);
+    if (!publicKey) return 'issuer';
+    return signature && verify(signature, pdf, publicKey, DOCUMENT_CONTEXT) ? null : 'signature';
+};
+
+/** Desde cuándo existe seguro el documento, o null si no está confirmado. No necesita la red del registro. */
+export const announcementDate = ({
+    csv,
+    pdf,
+    proof,
+    blockHeader,
+}: Pick<AnnouncementEvidence, 'csv' | 'pdf' | 'proof' | 'blockHeader'>): Date | null =>
+    proof && blockHeader && verifyAnchor(proof, blockHeader, anchorDigest(documentIdOf(csv), sha256(pdf)));
+
+// --- El contenido de un anuncio, dentro de su PDF ---
+
+export interface PrintedAnnouncement {
+    /** `<n>/<año>` */
+    number: string;
+    /** AAAA-MM-DD */
+    publishedOn: string;
+    title: string;
+    body: string;
+    fingerprints: { label: string; value: string }[];
+    csv: string;
+    publicUrl: string;
+}
+
+const NAMESPACE = 'https://github.com/raventoolslabs/cracoa-comun/ns/1.0/';
+
+/**
+ * El contenido como metadato XMP, que en un PDF va sin comprimir. Así la web enseña lo que lee del PDF que acaba de
+ * comprobar, y no un texto aparte que nadie ha firmado.
+ */
+export const announcementXmp = (announcement: PrintedAnnouncement): string => {
+    // Solo ASCII y sin nada que XML tenga que escapar: se encuentra tal cual entre los bytes del PDF.
+    const json = JSON.stringify(announcement).replace(
+        /[^\x20-\x7e]|[<>&]/g,
+        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
+    return `<rdf:Description rdf:about="" xmlns:comun="${NAMESPACE}"><comun:announcement>${json}</comun:announcement></rdf:Description>`;
+};
+
+/** Solo dice algo de un PDF ya comprobado. */
+export const readAnnouncement = (pdf: Uint8Array): PrintedAnnouncement | null => {
+    const found = [
+        ...new TextDecoder('latin1').decode(pdf).matchAll(/<comun:announcement>([^<]*)<\/comun:announcement>/g),
+    ];
+    try {
+        return found.length === 1 ? (JSON.parse(found[0][1]) as PrintedAnnouncement) : null;
+    } catch {
+        return null;
+    }
+};

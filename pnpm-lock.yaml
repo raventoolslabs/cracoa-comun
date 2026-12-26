@@ -237,6 +237,9 @@ importers:
       react-dom:
         specifier: 19.2.3
         version: 19.2.3(react@19.2.3)
+      viem:
+        specifier: ^2.58.15
+        version: 2.58.15
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.3.5

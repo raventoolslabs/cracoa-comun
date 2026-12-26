@@ -37,8 +37,9 @@
 }
 
 /* Paleta de web/STYLE.md. brand es el azul de acción (acentos, foco, enlaces);
-   primary, el botón principal neutro que pide la guía. */
-:root {
+   primary, el botón principal neutro que pide la guía. .paper es un documento: se queda claro en el modo oscuro. */
+:root,
+.paper {
     --canvas: #ffffff;
     --surface: #f6f8fb;
     --surface-2: #eef2f7;

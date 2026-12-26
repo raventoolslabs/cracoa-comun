@@ -3,7 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const SECTIONS = [{ href: '/public/bulletin', label: 'Boletín' }];
+const SECTIONS = [
+    { href: '/public/verify', label: 'Comprobar' },
+    { href: '/public/bulletin', label: 'Boletín' },
+    { href: '/public/organisms', label: 'Organismos' },
+];
 
 export const Nav = ({ className }: { className: string }) => {
     const pathname = usePathname();

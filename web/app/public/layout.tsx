@@ -4,7 +4,7 @@ import { Nav } from './nav';
 
 export default function PublicLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
-        <div className="flex min-h-screen flex-col bg-canvas text-ink">
+        <div className="group/page flex min-h-screen flex-col bg-canvas text-ink">
             <header className="border-b border-line-soft">
                 <div className="mx-auto flex max-w-[1200px] items-center gap-2 px-4 py-3.5 sm:gap-3 sm:px-8 sm:py-2.5">
                     <Link
@@ -20,12 +20,13 @@ export default function PublicLayout({ children }: Readonly<{ children: React.Re
                 <Nav className="flex gap-6 border-t border-line-soft px-4 text-sm sm:hidden" />
             </header>
 
-            <main className="mx-auto w-full max-w-[784px] flex-1 px-4 pt-8 pb-12 sm:px-8 sm:pt-14 sm:pb-[72px]">
+            {/* Ancho de lectura, salvo que la página pida más con data-wide. */}
+            <main className="mx-auto w-full max-w-[784px] group-has-[[data-wide]]/page:max-w-[1056px] flex-1 px-4 pt-8 pb-12 sm:px-8 sm:pt-14 sm:pb-[72px]">
                 {children}
             </main>
 
             <footer className="border-t border-line-soft bg-surface">
-                <p className="mx-auto max-w-[784px] px-4 py-6 text-sm leading-relaxed text-ink-mute sm:px-8">
+                <p className="mx-auto max-w-[784px] group-has-[[data-wide]]/page:max-w-[1056px] px-4 py-6 text-sm leading-relaxed text-ink-mute sm:px-8">
                     <strong className="font-semibold text-ink">Esto es un laboratorio.</strong> Las personas son
                     ficticias y los organismos, simulados. Nada de lo que se emite o se comprueba aquí sirve para un
                     trámite real.

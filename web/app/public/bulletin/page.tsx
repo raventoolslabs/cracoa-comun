@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
-import { Alert, ChevronRight, Pill } from '@comun/ui/components';
+import { Alert, Icon, Pill } from '@comun/ui/components';
+import { day } from '../../../lib/format';
 
 export const metadata: Metadata = { title: 'Boletín · Cracoa Común' };
 
 interface Announcement {
-    documentId: string;
+    csv: string;
     number: string;
     publishedOn: string;
     title: string;
@@ -26,9 +27,6 @@ const load = async (): Promise<Announcement[] | null> => {
     }
 };
 
-const day = (date: string) =>
-    new Date(date).toLocaleDateString('es', { dateStyle: 'medium', timeZone: 'Europe/Madrid' });
-
 export default async function BulletinPage() {
     await connection();
     const announcements = await load();
@@ -46,11 +44,11 @@ export default async function BulletinPage() {
                 {announcements?.length === 0 && <p className="text-sm text-ink-mute">Todavía no hay ningún anuncio.</p>}
                 {announcements && announcements.length > 0 && (
                     <ol className="divide-y divide-line-soft border-y border-line-soft">
-                        {announcements.map(({ documentId, number, publishedOn, title, summary, anchoredAt }) => (
-                            <li key={documentId}>
-                                {/* fetch y <a> no añaden el basePath. */}
+                        {announcements.map(({ csv, number, publishedOn, title, summary, anchoredAt }) => (
+                            <li key={csv}>
+                                {/* Con el código tras #, que no llega al servidor. */}
                                 <a
-                                    href={`/comun/api/public/announcements/${documentId}/pdf`}
+                                    href={`/comun/public/verify#${csv}`}
                                     className="flex items-center gap-3 py-5 sm:gap-8"
                                 >
                                     <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:gap-8">
@@ -70,7 +68,9 @@ export default async function BulletinPage() {
                                             )}
                                         </div>
                                     </div>
-                                    <ChevronRight />
+                                    <span className="text-ink-mute">
+                                        <Icon name="right" />
+                                    </span>
                                 </a>
                             </li>
                         ))}
