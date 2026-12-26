@@ -1,6 +1,7 @@
 import { documentIdOf } from '@comun/core/csv';
 import { accessOf, type Disclosure, dniCode } from '@comun/core/disclosure';
 import { checkCertificate, type Failure } from '@comun/core/trust';
+import { hexToBytes } from 'viem';
 import { PUBLIC_API, readDocument } from './registry';
 
 export type CertificateVerification =
@@ -10,6 +11,10 @@ export type CertificateVerification =
           organism: string;
           authority: string;
           expiresAt: Date;
+          /** Lo que hace falta para preguntar algo más (verify-residence.ts). */
+          documentId: string;
+          access: string;
+          root: Uint8Array;
       }
     | { status: 'mismatch'; failure: Failure | null }
     | { status: 'revoked' }
@@ -54,8 +59,9 @@ const download = async (documentId: string, access: string) => {
 export const verifyCertificate = async (csv: string, idNumber: string): Promise<CertificateVerification> => {
     const documentId = documentIdOf(csv);
     const code = await dniCode(idNumber, csv);
+    const access = accessOf(code);
     const [answer, registered] = await Promise.allSettled([
-        download(documentId, accessOf(code)),
+        download(documentId, access),
         readDocument(documentId),
     ]);
 
@@ -78,5 +84,8 @@ export const verifyCertificate = async (csv: string, idNumber: string): Promise<
         organism: entry.organism.name,
         authority: entry.authority.name,
         expiresAt: new Date(Number(entry.document.expiresAt) * 1000),
+        documentId,
+        access,
+        root: hexToBytes(entry.document.contentHash),
     };
 };

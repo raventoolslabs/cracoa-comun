@@ -60,5 +60,10 @@ cada uno, y el servidor corta a quien falla muchas veces.
 ## Divulgación
 
 Para mostrar un dato se entregan su clave, su valor, su sal, su índice y su camino; quien verifica recalcula la raíz y
-comprueba la firma. Para una condición sobre un dato (fase 0), la prueba STARK recibe todo eso como entrada privada y
-solo publica la raíz y el límite.
+comprueba la firma. Para una condición sobre un dato, la prueba STARK recibe todo eso como entrada privada y solo
+publica la raíz y el límite.
+
+**«Más de 3 años en el padrón»**: `registered_since` es anterior al día de hoy en España menos 3 años. La prueba publica 36 bytes:
+la raíz y ese límite, `YYYYMMDD` como entero de 32 bits en little-endian. Quien verifica exige el programa conocido, la raíz
+registrada y un límite no posterior al suyo: una prueba de hace días sigue valiendo. Que no haya prueba no demuestra nada; lo
+dice el servidor.
