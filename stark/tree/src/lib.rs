@@ -140,6 +140,26 @@ mod tests {
         assert_ne!(root_from_path(leaves[0], 1, &tree.path(0)), tree.root());
     }
 
+    /// El mismo certificado, con las mismas sales y la misma raíz, está en packages/core/tests/disclosure.test.ts.
+    #[test]
+    fn gives_the_same_root_as_typescript() {
+        let fields = [
+            ("name", "Ana García López"),
+            ("dni_code", "ficticio-0000000000000000"),
+            ("municipality", "Madrid"),
+            ("address", "Calle Mayor 1, 3.º B"),
+            (REGISTERED_SINCE, "20210315"),
+            ("household", "2"),
+            ("holder_key", "ficticia-0000000000000000"),
+            ("issued_on", "20261226"),
+        ];
+        let leaves: Vec<Hash> = (0u8..).zip(fields).map(|(i, (k, v))| leaf(&[i; 16], k, v)).collect();
+        let hex = |hash: Hash| hash.iter().map(|b| alloc::format!("{b:02x}")).collect::<String>();
+        assert_eq!(hex(Tree::new(leaves.clone()).root()), "ba264ecfa09f33c07be2d1c5d81b0827b1a92b390c02849a171b08d3c00459b8");
+        // Con relleno: seis datos, hasta ocho hojas.
+        assert_eq!(hex(Tree::new(leaves[..6].to_vec()).root()), "547e688e8085d30da1b576700085914d84715bde093922ceec2ef730998eae5a");
+    }
+
     #[test]
     fn dates_are_eight_digits() {
         assert_eq!(parse_date("20210315"), Some(20210315));
