@@ -1,15 +1,17 @@
 'use client';
 
+import type { Receipt } from '@comun/core/issuance';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink } from '@comun/ui/components';
-import { listResidents, type Receipt, requestCertificate, type Resident, useWallet } from '../../../lib/wallet';
+import { listResidents, requestCertificate, type Resident, useWallet } from '../../../lib/wallet';
+import { Delivered, download } from './delivered';
 import { Outcome, type OutcomeProps } from '../outcome';
 
 type State = 'form' | 'waiting' | Receipt;
 
 export function CertificateRequest() {
     // Se supone que está para no enseñar un aviso que desaparece.
-    const wallet = useWallet(true);
+    const wallet = useWallet('ready');
     const [residents, setResidents] = useState<Resident[] | null>(null);
     const [state, setState] = useState<State>('form');
     // Lo que conteste una petición cancelada ya no cuenta.
@@ -25,7 +27,9 @@ export function CertificateRequest() {
         const attempt = ++current.current;
         setState('waiting');
         const receipt = await requestCertificate(idNumber).catch((): Receipt => 'failed');
-        if (current.current === attempt) setState(receipt);
+        // Uno ya emitido se entrega siempre: la cartera pudo confirmarlo después de cancelar aquí, y no hay otra copia.
+        if (typeof receipt === 'object') download(receipt);
+        if (typeof receipt === 'object' || current.current === attempt) setState(receipt);
     };
     const reset = () => {
         current.current++;
@@ -34,13 +38,13 @@ export function CertificateRequest() {
         setState('form');
     };
 
-    if (!wallet) {
+    if (wallet === 'missing') {
         return (
             <Outcome
                 tone="warning"
                 icon="wallet"
                 title="Te falta la cartera"
-                text="El certificado se guarda en una extensión de tu navegador. Instálala y vuelve a esta página."
+                text="Es una extensión de tu navegador con la que confirmas lo que pides. Instálala y vuelve a esta página."
                 action={
                     <>
                         <ButtonLink variant="primary" href="/comun/public/wallet">
@@ -52,6 +56,22 @@ export function CertificateRequest() {
             />
         );
     }
+    if (wallet === 'outdated') {
+        return (
+            <Outcome
+                tone="warning"
+                icon="wallet"
+                title="Actualiza tu cartera"
+                text="La que tienes es de una versión anterior y no puede entregarte el certificado. Descárgala otra vez y sustituye la carpeta."
+                action={
+                    <ButtonLink variant="primary" href="/comun/public/wallet">
+                        Actualizar la cartera
+                    </ButtonLink>
+                }
+            />
+        );
+    }
+    if (typeof state === 'object') return <Delivered delivery={state} onAnother={reset} />;
     if (state !== 'form') {
         const { action, ...outcome } = OUTCOMES[state];
         return <Outcome key={state} {...outcome} action={<Button onClick={reset}>{action}</Button>} />;
@@ -63,7 +83,7 @@ export function CertificateRequest() {
                 Pide tu certificado de empadronamiento
             </h1>
             <p className="mt-3.5 max-w-[620px] text-base leading-relaxed text-ink-soft sm:text-[17px]">
-                Lo emite el Ayuntamiento de Madrid (simulado) y llega a tu cartera. Después decides tú con quién lo
+                Lo emite el Ayuntamiento de Madrid (simulado) y se descarga en PDF. Después decides tú con quién lo
                 compartes.
             </p>
 
@@ -105,33 +125,26 @@ export function CertificateRequest() {
             <div className="mt-9 max-w-[620px] border-t border-line-soft pt-5 sm:mt-12">
                 <h2 className="text-base font-semibold">Qué va a pasar</h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-mute">
-                    Se abrirá tu cartera con los datos del certificado. No se guarda nada hasta que lo aceptes.
+                    Se abrirá tu cartera para que confirmes la petición. No se emite nada hasta que lo hagas.
                 </p>
             </div>
         </>
     );
 }
 
-const OUTCOMES: Record<Exclude<State, 'form'>, Omit<OutcomeProps, 'action'> & { action: string }> = {
+const OUTCOMES: Record<Exclude<State, 'form' | object>, Omit<OutcomeProps, 'action'> & { action: string }> = {
     waiting: {
         tone: 'neutral',
-        icon: 'clock',
-        title: 'Sigue en tu cartera',
-        text: 'Se ha abierto en otra ventana. Revisa los datos y acepta el certificado.',
+        icon: 'wallet',
+        title: 'Confírmalo en tu cartera',
+        text: 'Se ha abierto en otra ventana. El certificado se descargará cuando lo confirmes.',
         action: 'Cancelar',
-    },
-    saved: {
-        tone: 'brand',
-        icon: 'check',
-        title: 'Ya está en tu cartera',
-        text: 'Ábrela para verlo o compartirlo. En unos minutos aparecerá como vigente.',
-        action: 'Pedir otro',
     },
     rejected: {
         tone: 'neutral',
         icon: 'cross',
-        title: 'No se ha guardado',
-        text: 'Has rechazado el certificado. Puedes pedirlo otra vez cuando quieras.',
+        title: 'No se ha pedido',
+        text: 'No has confirmado la petición. Puedes hacerla otra vez cuando quieras.',
         action: 'Volver a pedirlo',
     },
     failed: {

@@ -175,8 +175,8 @@ Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hec
 
 ## Fase 3: emisor
 
-En `/comun/public/certificate` se elige una persona del padrón ficticio y su certificado de empadronamiento llega a la
-cartera. Lo emite el organismo de `COMUN_ISSUER`: hay que darlo de alta antes en la administración, con permiso para
+En `/comun/public/certificate` se elige una persona del padrón ficticio, se confirma en la cartera y la página descarga su
+certificado de empadronamiento en PDF. Lo emite el organismo de `COMUN_ISSUER`: hay que darlo de alta antes en la administración, con permiso para
 certificados. Sin esa variable no se emite ninguno.
 
 - **Protocolo:** OpenID4VCI 1.0, solo con código pre-autorizado. Las rutas cuelgan de `/comun/api/public/issuer` y los
@@ -190,8 +190,11 @@ certificados. Sin esa variable no se emite ninguno.
 
 ## Fase 3: cartera (`extension/`)
 
-Una extensión de Chrome (Manifest V3) que recibe los certificados, los guarda en el navegador y los comparte con un QR, un
-código o el PDF. Todavía no pide contraseña: guarda los datos sin cifrar (fase 6).
+Una extensión de Chrome (Manifest V3) que solo guarda la identidad de la persona: la clave a la que va ligado cada
+certificado. Se abre para confirmar una petición, recibe el certificado, comprueba que es el suyo y se lo entrega a la
+página, que lo descarga. No guarda ninguno. Todavía no pide contraseña: la clave está sin cifrar (fase 6).
+
+La versión 0.1 sí los guardaba. La página la reconoce y pide actualizarla antes de emitir nada (`WALLET_VERSION`).
 
 Se instala desde `/comun/public/wallet`, que da el zip y los pasos: en Windows y macOS, Chrome no deja instalar con un clic
 una extensión de fuera de su tienda. El zip lo crea `pnpm --filter extension build` en `web/public/public`, y la imagen de
@@ -201,8 +204,8 @@ Para desarrollar, carga la carpeta `extension/dist` en `chrome://extensions`:
 
 - **El dominio** queda fijo al compilar, y la cartera no actúa en ningún otro. Sin `COMUN_PUBLIC_URL`, ni en el entorno ni
   en `.env`, es `http://localhost:6302`.
-- **El identificador** de la extensión sale de `KEY` (`extension/vite.config.ts`): si cambia, todo el mundo se queda sin sus
-  certificados.
+- **El identificador** de la extensión sale de `KEY` (`extension/vite.config.ts`): si cambia, todo el mundo se queda sin su
+  identidad.
 - **Para probar todo en local**, `pnpm dev` necesita esa misma dirección en `COMUN_PUBLIC_URL` y **una red propia**: con ella
   puesta el servidor también publica y registra, y lo que se escribe en la red no se borra.
 
