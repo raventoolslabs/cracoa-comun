@@ -25,7 +25,7 @@ const change = z.discriminatedUnion('type', [
     z.object({ type: z.literal('set-key'), code, certificate }),
     z.object({ type: z.literal('remove'), code }),
 ]);
-const organism = z.object({ code, name, authority: code });
+const organism = z.object({ code, name, authority: code, role: z.enum(['issuer', 'timestamper']).default('issuer') });
 const revocation = z.object({ key: z.int().min(0), since: z.iso.date('Elige una fecha.') });
 
 const bodyOf = async <T>(c: Context, schema: z.ZodType<T>): Promise<T> => {

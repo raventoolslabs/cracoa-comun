@@ -47,6 +47,7 @@ ficticias, autoridades simuladas, «PRUEBA, SIN VALIDEZ LEGAL» siempre a la vis
   `@comun/ui` (tokens de Cracoa y piezas) la web y la extensión; `contracts/` (Foundry), `network/` (Besu QBFT) y
   `stark/` (RISC Zero) van fuera del workspace de pnpm.
 - **Formato del árbol**: [docs/formato-arbol.md](docs/formato-arbol.md). Lo implementan igual `stark/` y `@comun/core`.
+- **Firmas y sellos de tiempo**: [docs/firma.md](docs/firma.md). CMS con ML-DSA-65; OpenSSL 3.5 tiene que validarlos.
 - **Nada personal en la cadena**: ni nombres, ni DNI o NIE, ni valor del CSV, ni hashes de datos; solo la raíz.
 - **Skills**: `ddd-architecture`, `web-ui`, `write-code`, `cracoa-proyects` y `graphify` en `.claude/skills/`.
 

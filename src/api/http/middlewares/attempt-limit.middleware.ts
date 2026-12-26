@@ -1,14 +1,13 @@
 import { createMiddleware } from 'hono/factory';
 
-const MAX_FAILURES = 30;
 const WINDOW = 3_600_000;
 const MAX_CLIENTS = 10_000;
 
 /**
- * Corta a quien falla muchas veces seguidas (404) desde la misma IP: sin esto, con un CSV ajeno se podrían probar DNI hasta
- * acertar. Acertar no cuenta, para no molestar a quien comprueba muchos certificados.
+ * Corta a quien falla muchas veces en una hora (404) desde la misma IP: sin esto, con un CSV ajeno se podrían probar DNI hasta
+ * acertar. Acertar no cuenta, para no molestar a quien comprueba muchos certificados. Con `every`, cuenta todo.
  */
-export const attemptLimit = () => {
+export const attemptLimit = ({ max = 30, every = false } = {}) => {
     // ponytail: en memoria, porque hay un solo backend; con varios, a la base de datos.
     const failures = new Map<string, { count: number; until: number }>();
 
@@ -17,13 +16,13 @@ export const attemptLimit = () => {
         const client = c.req.header('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
         const now = Date.now();
         const current = failures.get(client);
-        if (current && current.until > now && current.count >= MAX_FAILURES) {
+        if (current && current.until > now && current.count >= max) {
             c.header('Retry-After', String(Math.ceil((current.until - now) / 1000)));
             return c.json({ error: 'Too many attempts', code: 'TOO_MANY_ATTEMPTS' }, 429);
         }
 
         await next();
-        if (c.res.status !== 404) return;
+        if (!every && c.res.status !== 404) return;
         // Se lee otra vez: puede haber cambiado mientras se respondía.
         const latest = failures.get(client);
         if (latest && latest.until > now) latest.count++;

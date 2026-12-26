@@ -33,6 +33,7 @@ describe('X.509 certificates with ML-DSA-65', () => {
             publicKey: city.publicKey,
             ...dates,
             isAuthority: false,
+            isTimestamper: false,
         });
         assert.equal(readCertificate(root)?.isAuthority, true);
     });

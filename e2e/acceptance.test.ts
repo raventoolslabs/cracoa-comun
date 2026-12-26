@@ -7,9 +7,20 @@ import { after, before, describe, it } from 'node:test';
 import { documentIdOf, formatCsv, parseCsv } from '@comun/core/csv';
 import { disclose } from '@comun/core/disclosure';
 import { generateKeyPair } from '@comun/core/pqc';
+import { imprintOf, readTimestamp } from '@comun/core/timestamp';
+import { readCertificate } from '@comun/core/x509';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { claim, readOffer } from '../extension/src/issuance.js';
-import { ADMIN_URL, CLAVE_URL, type Environment, ISSUER, PUBLIC_URL, startEnvironment, USERS } from './environment.js';
+import {
+    ADMIN_URL,
+    CLAVE_URL,
+    type Environment,
+    ISSUER,
+    PUBLIC_URL,
+    startEnvironment,
+    TSA,
+    USERS,
+} from './environment.js';
 
 const SITE = `${PUBLIC_URL}/comun/public`;
 const ISSUER_URL = `${PUBLIC_URL}/comun/api/public/issuer`;
@@ -105,6 +116,12 @@ before(async () => {
         name: 'Ayuntamiento de Madrid (simulado)',
         authority: 'PRB000003',
     });
+    await env.admin('marta', '/organisms', {
+        code: TSA,
+        name: 'Sellado de Tiempo (simulado)',
+        authority: 'PRB000003',
+        role: 'timestamper',
+    });
 });
 after(async () => {
     await browser?.close();
@@ -124,12 +141,39 @@ describe('el registro, sin entrar con ninguna cuenta', () => {
     step('enseña los organismos, con las huellas publicadas fuera de la red', async () => {
         await page.goto(`${SITE}/organisms`);
         await page.getByText('Ayuntamiento de Madrid').first().waitFor();
+        await page.getByText('pone la fecha a las firmas desde').waitFor();
         await look('organismos');
         await page.locator('details').evaluateAll((all) => all.forEach((one) => one.setAttribute('open', '')));
         const shown = (await page.locator('main').innerText()).replace(/\s/g, '');
         const published = JSON.stringify(env.published).match(/[0-9a-f]{64}/g) ?? [];
         assert.ok(published.length >= 2);
         for (const fingerprint of published) assert.ok(shown.includes(fingerprint), fingerprint);
+    });
+
+    step('el servicio de fecha sella una firma, y solo con su huella', async () => {
+        const signature = crypto.getRandomValues(new Uint8Array(64));
+        const ask = (imprint: string) =>
+            fetch(`${PUBLIC_URL}/comun/api/public/timestamp`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ imprint }),
+            });
+        const response = await ask(Buffer.from(imprintOf(signature)).toString('hex'));
+        assert.equal(response.status, 200);
+        const stamp = readTimestamp(new Uint8Array(await response.arrayBuffer()), signature);
+        assert.ok(stamp && Math.abs(Date.now() - stamp.time.getTime()) < 60_000);
+        assert.equal(readCertificate(stamp.certificate)?.subject.code, TSA);
+        assert.equal((await ask('nada')).status, 400);
+    });
+
+    step('la administración elige qué hace un organismo', async () => {
+        await enter('marta');
+        await page.getByRole('button', { name: 'Añadir organismo' }).click();
+        await page.getByLabel('Qué hace').selectOption({ label: 'Pone la fecha a las firmas' });
+        await look('admin-organismo');
+        await page.goto(`${ADMIN_URL}/comun/organisms/${TSA}`);
+        await page.getByText('Pone la fecha a las firmas').waitFor();
+        await look('admin-fecha');
     });
 
     step('un anuncio se ve entero con su código, sin DNI', async () => {

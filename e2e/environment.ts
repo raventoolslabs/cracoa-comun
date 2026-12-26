@@ -12,6 +12,7 @@ const ROOT = join(import.meta.dirname, '..');
 const [WEB, API, CHAIN, DB, CRACOA, CLAVE] = [6412, 6413, 6414, 6415, 6416, 6417];
 const POSTGRES = 'comun-e2e-postgres';
 const DATABASE_URL = `postgres://postgres:e2e@127.0.0.1:${DB}/postgres`;
+export const TSA = 'PRB000006';
 export const ISSUER = 'PRB000005';
 
 /** El mismo servidor con dos nombres: con el primero solo se sirve la zona pública. La extensión lleva escrito este. */
@@ -140,6 +141,7 @@ export const startEnvironment = async ({ prover = '' } = {}) => {
             COMUN_PUBLIC_URL: PUBLIC_URL,
             COMUN_ADMIN_ORGANIZATION: 'e2e',
             COMUN_ISSUER: ISSUER,
+            COMUN_TSA: TSA,
             COMUN_PROVER: prover,
             COMUN_CLAVE_URL: CLAVE_URL,
             COMUN_CLAVE_PROVIDER: 'simulado',

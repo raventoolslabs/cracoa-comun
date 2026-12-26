@@ -220,6 +220,14 @@ formato está en [docs/formato-arbol.md](docs/formato-arbol.md#titular).
 - **Lo que no evita:** alguien puede reenviar a la titular un enlace ajeno y aprovechar su respuesta. Por eso la cartera avisa de que
   solo se confirme si se esperaba. Y enseñar dos veces el mismo certificado se puede relacionar.
 
+## Fase 6: servicio de fecha
+
+Un organismo simulado pone la hora a las firmas (sello de tiempo, RFC 3161, con ML-DSA-65). Solo recibe la huella de cada firma. El
+formato y las comprobaciones están en [docs/firma.md](docs/firma.md).
+
+1. En `/comun`, Organismos → Añadir organismo, elige «Pone la fecha a las firmas».
+2. Pon su código en `COMUN_TSA` y reinicia `comun-api`. Sin esa variable no se firma ningún documento.
+
 ## Fase 5: identificarse con Cl@ve
 
 `src/infrastructure/clave` envía a la persona a Cl@ve y comprueba la respuesta firmada (SAML 2.0) con `node-saml`. Solo vale si la

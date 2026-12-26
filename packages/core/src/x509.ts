@@ -7,12 +7,15 @@ import {
     AuthorityKeyIdentifier,
     BasicConstraints,
     Certificate,
+    ExtendedKeyUsage,
     Extension,
     Extensions,
     id_ce_authorityKeyIdentifier,
     id_ce_basicConstraints,
+    id_ce_extKeyUsage,
     id_ce_keyUsage,
     id_ce_subjectKeyIdentifier,
+    id_kp_timeStamping,
     KeyIdentifier,
     KeyUsage,
     KeyUsageFlags,
@@ -36,7 +39,7 @@ const ORGANIZATIONAL_UNIT = '2.5.4.11';
 const ORGANIZATION_IDENTIFIER = '2.5.4.97';
 const LEGAL_NOTICE = 'PRUEBA, SIN VALIDEZ LEGAL';
 // El que manda la RFC 9881: así los valida también OpenSSL.
-const NO_CONTEXT = new Uint8Array();
+export const NO_CONTEXT = new Uint8Array();
 
 export interface CertificateHolder {
     code: string;
@@ -51,6 +54,8 @@ export interface CertificateRequest {
     notAfter: Date;
     /** De entidad certificadora: puede firmar otros certificados, pero no crear más entidades. */
     isAuthority?: boolean;
+    /** Solo para poner la fecha a las firmas (RFC 3161). */
+    isTimestamper?: boolean;
 }
 
 export interface CertificateInfo {
@@ -60,13 +65,14 @@ export interface CertificateInfo {
     notBefore: Date;
     notAfter: Date;
     isAuthority: boolean;
+    isTimestamper: boolean;
 }
 
 /** La huella de una clave: la que se publica fuera de la red para compararla. */
 export const fingerprintOf = (publicKey: Uint8Array): string =>
     Array.from(sha256(publicKey), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
-const algorithm = () => new AlgorithmIdentifier({ algorithm: ML_DSA_65 });
+export const algorithm = () => new AlgorithmIdentifier({ algorithm: ML_DSA_65 });
 
 const nameOf = ({ code, name }: CertificateHolder): Name =>
     new Name(
@@ -87,7 +93,7 @@ const extension = (extnID: string, value: unknown, critical = false): Extension 
 
 const keyIdentifier = (publicKey: Uint8Array): ArrayBuffer => sha256(publicKey).slice(0, 20).buffer as ArrayBuffer;
 
-const serialNumber = (): ArrayBuffer => {
+export const serialNumber = (): ArrayBuffer => {
     const serial = crypto.getRandomValues(new Uint8Array(16));
     // Positivo y sin ceros delante, como pide el DER.
     serial[0] = (serial[0] & 0x7f) | 0x40;
@@ -95,7 +101,7 @@ const serialNumber = (): ArrayBuffer => {
 };
 
 export const issueCertificate = (request: CertificateRequest): Uint8Array => {
-    const { subject, publicKey, issuer, notBefore, notAfter, isAuthority = false } = request;
+    const { subject, publicKey, issuer, notBefore, notAfter, isAuthority = false, isTimestamper = false } = request;
     const usage = isAuthority
         ? KeyUsageFlags.keyCertSign | KeyUsageFlags.cRLSign
         : KeyUsageFlags.digitalSignature | KeyUsageFlags.nonRepudiation;
@@ -118,6 +124,7 @@ export const issueCertificate = (request: CertificateRequest): Uint8Array => {
                 true,
             ),
             extension(id_ce_keyUsage, new KeyUsage(usage), true),
+            ...(isTimestamper ? [extension(id_ce_extKeyUsage, new ExtendedKeyUsage([id_kp_timeStamping]), true)] : []),
             extension(id_ce_subjectKeyIdentifier, new SubjectKeyIdentifier(keyIdentifier(publicKey))),
             extension(
                 id_ce_authorityKeyIdentifier,
@@ -167,14 +174,20 @@ export const readCertificate = (der: Uint8Array): CertificateInfo | null => {
     try {
         const { tbsCertificate: tbs } = AsnConvert.parse(der, Certificate);
         if (tbs.subjectPublicKeyInfo.algorithm.algorithm !== ML_DSA_65) return null;
-        const constraints = tbs.extensions?.find(({ extnID }) => extnID === id_ce_basicConstraints);
+        const read = <T>(id: string, type: new () => T): T | undefined => {
+            const found = tbs.extensions?.find(({ extnID }) => extnID === id);
+            return found && AsnConvert.parse(found.extnValue.buffer, type);
+        };
+        const purposes = read(id_ce_extKeyUsage, ExtendedKeyUsage);
         return {
             subject: holderOf(tbs.subject),
             issuer: holderOf(tbs.issuer),
             publicKey: new Uint8Array(tbs.subjectPublicKeyInfo.subjectPublicKey),
             notBefore: tbs.validity.notBefore.getTime(),
             notAfter: tbs.validity.notAfter.getTime(),
-            isAuthority: Boolean(constraints && AsnConvert.parse(constraints.extnValue.buffer, BasicConstraints).cA),
+            isAuthority: Boolean(read(id_ce_basicConstraints, BasicConstraints)?.cA),
+            // Ese uso y ninguno más, como manda la RFC 3161.
+            isTimestamper: purposes?.length === 1 && purposes[0] === id_kp_timeStamping,
         };
     } catch {
         return null;

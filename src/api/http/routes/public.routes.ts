@@ -7,6 +7,7 @@ import { attemptLimit } from '../middlewares/attempt-limit.middleware.js';
 import { AnnouncementSummary } from '../../../app/ports/announcement.repository.js';
 import { ReadContractHandler } from '../../../app/use-cases/registry/read-contract.handler.js';
 import { DiscloseCertificateHandler } from '../../../app/use-cases/verification/disclose-certificate.handler.js';
+import { IssueTimestampHandler } from '../../../app/use-cases/timestamp/issue-timestamp.handler.js';
 import { ProveResidenceHandler } from '../../../app/use-cases/verification/prove-residence.handler.js';
 import { isoDay, numberOf } from '../../../domain/entities/announcement.js';
 import { ValidationError } from '../../../domain/errors.js';
@@ -18,6 +19,7 @@ const ethCall = z.object({
     params: z.tuple([z.strictObject({ to: z.string(), data: z.string() }), z.literal('latest')]),
 });
 
+const timestampBody = z.object({ imprint: z.string().regex(/^[0-9a-f]{128}$/) });
 const accessBody = z.object({ access: z.string().regex(/^[0-9a-f]{64}$/) });
 
 const accessIn = async (c: Context): Promise<string> => {
@@ -37,11 +39,14 @@ const summaryOf = (announcement: AnnouncementSummary) => ({
 });
 
 /** Sin sesión. */
-export const publicRoutes = ({ chain, announcements, certificates, prover, adminOrganization }: AppDeps) => {
+export const publicRoutes = (deps: AppDeps) => {
+    const { chain, announcements, certificates, prover, adminOrganization } = deps;
     const read = new ReadContractHandler(chain);
     const disclose = new DiscloseCertificateHandler(certificates, adminOrganization);
     const residence = new ProveResidenceHandler(certificates, adminOrganization, prover);
+    const timestamp = new IssueTimestampHandler(deps);
     const attempts = attemptLimit();
+    const stamps = attemptLimit({ max: 60, every: true });
 
     return (
         new Hono()
@@ -81,6 +86,16 @@ export const publicRoutes = ({ chain, announcements, certificates, prover, admin
                 if (proof === 'preparing') return c.body(null, 202);
                 if (proof === 'unproven') return c.body(null, 204);
                 return c.body(new Uint8Array(proof), 200, { 'Content-Type': 'application/octet-stream' });
+            })
+            // El sello RFC 3161 de una firma, para la cartera. Recibe la huella SHA-512, no la firma.
+            .post('/timestamp', stamps, bodyLimit({ maxSize: 1024 }), async (c) => {
+                const body = timestampBody.safeParse(await c.req.json().catch(() => null));
+                if (!body.success) throw new ValidationError('The imprint is missing');
+                const token = await timestamp.execute(new Uint8Array(Buffer.from(body.data.imprint, 'hex')));
+                return c.body(new Uint8Array(token), 200, {
+                    'Content-Type': 'application/timestamp-reply',
+                    'Cache-Control': 'no-store',
+                });
             })
             // JSON-RPC reducido: el navegador que comprueba usa viem como si hablara con un nodo.
             .post('/chain', bodyLimit({ maxSize: 4096 }), async (c) => {

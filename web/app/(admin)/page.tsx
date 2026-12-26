@@ -16,6 +16,11 @@ const COLUMNS = [
     { title: 'Estado', width: 'w-[13%]' },
 ];
 
+const ROLES = [
+    { value: 'issuer', label: 'Emite certificados' },
+    { value: 'timestamper', label: 'Pone la fecha a las firmas' },
+];
+
 const keyState = ({ keys }: Organism): string => {
     const { closure, validFrom, validUntil } = keys.at(-1)!;
     if (!validUntil) return `Desde el ${day(validFrom)}`;
@@ -75,19 +80,21 @@ export default function OrganismsPage() {
                     send('/organisms', {
                         name: textOf(form, 'name'),
                         code: textOf(form, 'code').toUpperCase(),
+                        role: textOf(form, 'role'),
                         authority: textOf(form, 'authority'),
                     })
                 }
             >
                 <Field label="Nombre" name="name" required maxLength={120} hint="Acabado en «(simulado)»." />
                 <Field label="Código" name="code" required minLength={9} maxLength={9} autoComplete="off" />
+                <Field label="Qué hace" name="role" required options={ROLES} />
                 <Field
                     label="Lo certifica"
                     name="authority"
                     required
                     options={certifiers.map(({ code, name }) => ({ value: code, label: shortName(name) }))}
                 />
-                <p>Se crea su clave y podrá emitir certificados.</p>
+                <p>Se crea su clave y podrá hacerlo desde ese momento.</p>
             </ActionDialog>
         </>
     );

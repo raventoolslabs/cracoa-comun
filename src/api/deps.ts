@@ -32,6 +32,7 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
         prover: config.proverPath ? new ProcessResidenceProver(config.proverPath) : null,
         chain,
         keys,
+        tsa: config.tsa,
         proposals: new PgProposalRepository(pool),
         issuance:
             issuer && publicUrl && clave

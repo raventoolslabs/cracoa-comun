@@ -21,6 +21,7 @@ import {
     LinkExpiredError,
     ProverUnavailableError,
     RegistryRejection,
+    TimestampUnavailableError,
     ValidationError,
 } from '../../domain/errors.js';
 
@@ -31,6 +32,8 @@ export interface AppDeps {
     prover: ResidenceProver | null;
     chain: Chain;
     keys: KeyStore;
+    // null, si no hay quien ponga la fecha: no se firman documentos.
+    tsa: string | null;
     proposals: ProposalRepository;
     // null, si falta el organismo emisor o Cl@ve: no se emiten certificados.
     issuance: IssuanceDeps | null;
@@ -71,6 +74,10 @@ export const createApp = (deps: AppDeps) =>
             }
             if (error instanceof ProverUnavailableError) {
                 return c.json({ error: error.message, code: 'PROVER_UNAVAILABLE' }, 503);
+            }
+            if (error instanceof TimestampUnavailableError) {
+                console.error(`Timestamp: ${error.message}`);
+                return c.json({ error: 'No timestamps now', code: 'TIMESTAMP_UNAVAILABLE' }, 503);
             }
             // Los de Hono (cuerpo demasiado grande…) ya traen su respuesta.
             if (error instanceof HTTPException) return error.getResponse();

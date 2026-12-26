@@ -105,6 +105,10 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@peculiar/asn1-x509': 3.1.1
+  '@peculiar/asn1-x509-attr': 3.1.1
+
 importers:
 
   .:
@@ -246,9 +250,15 @@ importers:
       '@noble/post-quantum':
         specifier: 0.8.1
         version: 0.8.1
+      '@peculiar/asn1-cms':
+        specifier: 3.1.1
+        version: 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
       '@peculiar/asn1-schema':
         specifier: 3.1.1
         version: 3.1.1(asn1js@4.1.0)
+      '@peculiar/asn1-tsp':
+        specifier: 3.1.1
+        version: 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
       '@peculiar/asn1-x509':
         specifier: 3.1.1
         version: 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
@@ -916,11 +926,29 @@ packages:
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
 
+  '@peculiar/asn1-cms@3.1.1':
+    resolution: {integrity: sha512-oY8ZqS3AynZOxG1qgD9j4+CSn45xbT6kvda/UG5D37B0u1Iw1HOshhNvgg5MOcrFYugKoM1F/xBoZM0X4xKXjQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      '@peculiar/asn1-schema': ^3.1.1
+
   '@peculiar/asn1-schema@3.1.1':
     resolution: {integrity: sha512-VNGkl1UooawbnXXjz73CdQ0r33IjPibjEGMzBaY21iHx9k7QDqg8tsRFUs05iyKDtrlll+/wYlr3e54Iqs1dNA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       asn1js: ^4.0.0
+
+  '@peculiar/asn1-tsp@3.1.1':
+    resolution: {integrity: sha512-rzybcH+glK5hVNXAexmkbgRKR8OzF6FLWDDNo6tdwZVOzVwJ7JV8oICNLYj/h29k87jMa0vF8qyx8/aAFbsv3g==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      '@peculiar/asn1-schema': ^3.1.1
+
+  '@peculiar/asn1-x509-attr@3.1.1':
+    resolution: {integrity: sha512-5BkwXkSvt91G/zOkJ9VqYFIpLsjJN+W729P7SGDusQxHNzAHrNgxGear1/QeJsx52M2YHWuzyWdhGs+CkO9eSA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      '@peculiar/asn1-schema': ^3.1.1
 
   '@peculiar/asn1-x509@3.1.1':
     resolution: {integrity: sha512-aYlvNB0598KpFqMmlW/KfAMf7dk5kDvNMoJ3WUkX7xN62v5Zb95r3fduckNqOrtcNqdhir5fbdSYuTt0Q2DuaQ==}
@@ -2887,10 +2915,33 @@ snapshots:
 
   '@oxc-project/types@0.164.0': {}
 
+  '@peculiar/asn1-cms@3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)':
+    dependencies:
+      '@peculiar/asn1-schema': 3.1.1(asn1js@4.1.0)
+      '@peculiar/asn1-x509': 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
+      '@peculiar/asn1-x509-attr': 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
+    transitivePeerDependencies:
+      - asn1js
+
   '@peculiar/asn1-schema@3.1.1(asn1js@4.1.0)':
     dependencies:
       '@peculiar/utils': 4.1.2
       asn1js: 4.1.0
+
+  '@peculiar/asn1-tsp@3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)':
+    dependencies:
+      '@peculiar/asn1-cms': 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
+      '@peculiar/asn1-schema': 3.1.1(asn1js@4.1.0)
+      '@peculiar/asn1-x509': 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
+    transitivePeerDependencies:
+      - asn1js
+
+  '@peculiar/asn1-x509-attr@3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)':
+    dependencies:
+      '@peculiar/asn1-schema': 3.1.1(asn1js@4.1.0)
+      '@peculiar/asn1-x509': 3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)
+    transitivePeerDependencies:
+      - asn1js
 
   '@peculiar/asn1-x509@3.1.1(@peculiar/asn1-schema@3.1.1(asn1js@4.1.0))(asn1js@4.1.0)':
     dependencies:

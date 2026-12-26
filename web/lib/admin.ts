@@ -16,6 +16,8 @@ export interface Organism {
     removedAt: string | null;
     /** Tipos documentales del ENI: 8, anuncios; 11, certificados. */
     issues: number[];
+    /** Si pone la fecha a las firmas. */
+    timestamps: boolean;
     documents: number;
     essential: boolean;
     keys: Key[];

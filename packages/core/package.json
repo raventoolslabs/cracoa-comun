@@ -24,6 +24,10 @@
             "types": "./dist/x509.d.ts",
             "default": "./dist/x509.js"
         },
+        "./timestamp": {
+            "types": "./dist/timestamp.d.ts",
+            "default": "./dist/timestamp.js"
+        },
         "./disclosure": {
             "types": "./dist/disclosure.d.ts",
             "default": "./dist/disclosure.js"
@@ -47,7 +51,9 @@
     "dependencies": {
         "@noble/hashes": "2.5.1",
         "@noble/post-quantum": "0.8.1",
+        "@peculiar/asn1-cms": "3.1.1",
         "@peculiar/asn1-schema": "3.1.1",
+        "@peculiar/asn1-tsp": "3.1.1",
         "@peculiar/asn1-x509": "3.1.1",
         "uqr": "0.1.3"
     },

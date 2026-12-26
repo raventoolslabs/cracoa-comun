@@ -7,3 +7,7 @@ packages:
 allowBuilds:
   # El binario de tsx.
   esbuild: true
+# Una sola copia de la librería de los certificados: asn1-cms trae otra más nueva, con otras clases.
+overrides:
+  '@peculiar/asn1-x509': 3.1.1
+  '@peculiar/asn1-x509-attr': 3.1.1

@@ -39,4 +39,5 @@ if (tasks) {
 } else {
     console.warn('COMUN_PUBLIC_URL is not set: the bulletin will not publish anything');
 }
+if (!deps.tsa) console.warn('COMUN_TSA is not set: no documents will be signed');
 if (!deps.issuance) console.warn('COMUN_ISSUER or COMUN_CLAVE_URL is not set: no certificates will be issued');
