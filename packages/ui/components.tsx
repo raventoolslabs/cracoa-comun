@@ -143,6 +143,18 @@ export function Field({
     );
 }
 
+/** El título de lo que sustituye a la pantalla anterior: el foco va a él para que un lector de pantalla lo anuncie. */
+export function Heading({ children, className }: { children: string; className: string }) {
+    const ref = useRef<HTMLHeadingElement>(null);
+    useEffect(() => ref.current?.focus(), []);
+
+    return (
+        <h1 ref={ref} tabIndex={-1} className={`font-semibold text-balance outline-none ${className}`}>
+            {children}
+        </h1>
+    );
+}
+
 /** El estado de un resultado, en grande. */
 export const Badge = ({ tone, icon }: { tone: keyof typeof PILL; icon: keyof typeof ICONS }) => (
     <span className={`flex size-11 flex-none items-center justify-center rounded-full border sm:size-14 ${PILL[tone]}`}>

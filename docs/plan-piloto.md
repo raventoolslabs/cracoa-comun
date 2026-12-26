@@ -221,7 +221,7 @@ Todo va en TypeScript salvo tres piezas: los contratos, en Solidity; el programa
 | `stark-proof` | Demostración de condiciones, si la fase 0 sale bien | RISC Zero, con prueba STARK nativa |
 | `credentials` | Emisión del certificado a la wallet | OpenID4VCI |
 | `clave-connector` | Login falso y, en la fase 5, Cl@ve de pruebas | `node-saml` y el kit de Cl@ve como referencia |
-| `wallet`, `issuer`, `verifier` | Aplicaciones de la demostración | React Native y Node.js |
+| `wallet`, `issuer`, `verifier` | Aplicaciones de la demostración | Extensión de navegador, Next y Node.js |
 
 Cada dato lleva su propio valor secreto aleatorio de al menos 128 bits, para que nadie pueda adivinar los datos ocultos a partir de su hash. El hash del PDF nunca se publica en los documentos de personas.
 

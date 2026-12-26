@@ -1,7 +1,8 @@
-# La raíz es el backend; web, el frontend (Next, servido por Cracoa bajo /comun); packages, lo que comparten la web y
-# la extensión.
+# La raíz es el backend; web, el frontend (Next, servido por Cracoa bajo /comun); extension, la cartera; packages, lo que
+# comparten las dos.
 packages:
   - web
+  - extension
   - packages/*
 allowBuilds:
   # El binario de tsx.

@@ -2,10 +2,10 @@
 
 import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { parseCsv } from '@comun/core/csv';
-import { Alert, Badge, Button, ButtonLink } from '@comun/ui/components';
+import { Alert, Badge, Button, ButtonLink, Heading } from '@comun/ui/components';
 import { day, shortName } from '../../../lib/format';
 import { type Verification, verifyAnnouncement } from '../../../lib/verify-announcement';
-import { Heading, Outcome } from '../outcome';
+import { Outcome } from '../outcome';
 import { Checks } from './checks';
 import { Paper } from './paper';
 

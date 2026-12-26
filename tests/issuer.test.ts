@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { beforeEach, describe, it, type TestContext } from 'node:test';
 import { documentIdOf } from '@comun/core/csv';
 import { type CertificateKey, dniCode, type Field, rootOf } from '@comun/core/disclosure';
 import { createProof, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
 import { generateKeyPair, type KeyPair, ROOT_CONTEXT, verify } from '@comun/core/pqc';
 import { fingerprintOf, issueCertificate } from '@comun/core/x509';
 import { createMiddleware } from 'hono/factory';
+import { claim as claimForWallet, readOffer } from '../extension/src/issuance.js';
 import { type AppDeps, createApp } from '../src/api/http/hono-app.js';
 import type { CertificateRepository } from '../src/app/ports/certificate.repository.js';
 import type { Chain, Hex } from '../src/app/ports/chain.port.js';
@@ -263,6 +264,67 @@ describe('issuing', () => {
     it('expires when a day starts in Spain, also across the clock change', () => {
         assert.equal(expiryOf(20261226).toISOString(), '2027-03-25T23:00:00.000Z');
         assert.equal(expiryOf(20270101).toISOString(), '2027-03-31T22:00:00.000Z');
+    });
+});
+
+describe('the wallet', () => {
+    // La cartera de verdad contra el emisor, sin red: /.well-known, como lo redirige web/next.config.ts.
+    type Change = (body: unknown, path: string) => unknown;
+    const connect = (t: TestContext, change: Change = (body) => body) =>
+        t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+            const path = new URL(url).pathname
+                .replace(/^\/\.well-known\/([\w-]+)\/comun\/api\/public\/issuer$/, '/comun/api/public/issuer/$1')
+                .replace('/comun', '');
+            const response = await app.request(path, init);
+            return Response.json(change(await response.json(), path), { status: response.status });
+        });
+
+    it('gets the certificate of an offer', async (t) => {
+        connect(t);
+        const { body: offer } = await post('/offers', { idNumber: 'X0000000T' });
+        const credential = await claimForWallet(ISSUER_URL, readOffer(offer, ISSUER_URL)!, wallet);
+        assert.equal(credential.fields[0].value, 'Omar Benali');
+        assert.equal(documentIdOf(credential.csv), saved[0].documentId);
+    });
+
+    it('does not keep one that is altered or for another wallet', async (t) => {
+        const altered =
+            (change: (credential: Credential) => void): Change =>
+            (body, path) => {
+                const { credentials } = body as { credentials?: { credential: Credential }[] };
+                if (path.endsWith('/credential')) change(credentials![0].credential);
+                return body;
+            };
+        const changes = [
+            altered(({ fields }) => (fields[6].value = 'ab'.repeat(32))),
+            altered(({ fields }) => void fields.pop()),
+            altered(({ fields }) => void fields.reverse()),
+            altered((credential) => (credential.csv = 'nope')),
+        ];
+        for (const change of changes) {
+            const mock = connect(t, change);
+            await assert.rejects(claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet), /not for this wallet/);
+            mock.mock.restore();
+        }
+    });
+
+    it('sends nothing outside its issuer', async (t) => {
+        connect(t, (body, path) =>
+            path.endsWith('/oauth-authorization-server')
+                ? { ...(body as object), token_endpoint: 'https://other.example.org/token' }
+                : body,
+        );
+        await assert.rejects(claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet), /not of this issuer/);
+
+        const { body: offer } = await post('/offers', { idNumber: '99999999R' });
+        const strange = [
+            { ...offer, credential_issuer: `${ISSUER_URL}/other` },
+            { ...offer, credential_configuration_ids: ['other'] },
+            { ...offer, grants: {} },
+            null,
+            'offer',
+        ];
+        for (const value of strange) assert.equal(readOffer(value, ISSUER_URL), null);
     });
 });
 

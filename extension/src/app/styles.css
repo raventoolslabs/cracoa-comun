@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@comun/ui/tokens.css';
+/* Las clases de las piezas compartidas, que viven fuera de la extensión. */
+@source '../../../packages/ui';
+
+:root {
+    --font-geist: 'Geist Variable';
+    --font-geist-mono: 'Geist Mono Variable';
+}
+
+/* Chrome pone a las extensiones su fuente y su tamaño, y sin capa: ganan a las clases de Tailwind. */
+html body {
+    font-family: var(--font-geist), system-ui, sans-serif;
+    font-size: 100%;
+    /* Lo que mide la ventana que se abre desde el icono. */
+    min-width: 360px;
+}
