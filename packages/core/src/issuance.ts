@@ -27,6 +27,13 @@ export interface Credential {
     pdf: string;
 }
 
+/** Lo que la cartera entrega a la página: ella no se queda con el certificado. */
+export type Delivery = Pick<Credential, 'csv' | 'expires_at' | 'pdf'>;
+export type Receipt = Delivery | 'rejected' | 'failed';
+
+/** La de lo que la cartera pone en la página. La anterior, sin número, guardaba los certificados y no los entregaba. */
+export const WALLET_VERSION = 2;
+
 // --- La prueba de posesión: la cartera demuestra que tiene la clave a la que irá ligado el certificado ---
 
 const TYPE = 'openid4vci-proof+jwt';

@@ -185,9 +185,6 @@ importers:
       react-dom:
         specifier: 19.2.3
         version: 19.2.3(react@19.2.3)
-      viem:
-        specifier: ^2.58.15
-        version: 2.58.15(typescript@5.9.3)(zod@4.6.7)
     devDependencies:
       '@fontsource-variable/geist':
         specifier: ^5.2.0

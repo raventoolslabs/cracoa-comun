@@ -1,4 +1,4 @@
-export type Receipt = 'saved' | 'rejected' | 'failed';
+import type { Receipt } from '@comun/core/issuance';
 
 /** De la página a la extensión. */
 export interface ReceiveMessage {

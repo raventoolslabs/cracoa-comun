@@ -10,7 +10,7 @@ import {
 import type { KeyPair } from '@comun/core/pqc';
 import { fingerprintOf } from '@comun/core/x509';
 
-/** El código de la oferta; null si no es de este emisor o no es de un certificado que se sepa guardar. */
+/** El código de la oferta; null si no es de este emisor o no es de un certificado que se sepa pedir. */
 export const readOffer = (value: unknown, issuer: string): string | null => {
     const offer = value as Partial<CredentialOffer> | null;
     const code = offer?.grants?.[PRE_AUTHORIZED_CODE]?.['pre-authorized_code'];
@@ -30,14 +30,14 @@ const metadata = (issuer: string, name: string) => {
     return request(`${origin}/.well-known/${name}${pathname}`);
 };
 
-export const fieldsOf = ({ fields }: Credential): Field<CertificateKey>[] =>
+const fieldsOf = ({ fields }: Credential): Field<CertificateKey>[] =>
     fields.map(({ key, value, salt }) => ({
         key: key as CertificateKey,
         value,
         salt: Uint8Array.from(atob(salt), (char) => char.charCodeAt(0)),
     }));
 
-/** Es el certificado que se esperaba, y va ligado a esta cartera. Que esté registrado lo dice la red (status.ts). */
+/** Es el certificado que se esperaba, y va ligado a esta cartera. */
 const isMine = (credential: Credential, { publicKey }: Pick<KeyPair, 'publicKey'>): boolean => {
     const fields = fieldsOf(credential);
     rootOf(fields);

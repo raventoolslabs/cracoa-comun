@@ -1,6 +1,7 @@
+import type { Receipt } from '@comun/core/issuance';
 import { ISSUER_URL, PUBLIC_URL } from './config.js';
 import { readOffer } from './issuance.js';
-import type { Pending, Receipt, ReceiptMessage, ReceiveMessage } from './messages.js';
+import type { Pending, ReceiptMessage, ReceiveMessage } from './messages.js';
 
 const { session } = chrome.storage;
 
