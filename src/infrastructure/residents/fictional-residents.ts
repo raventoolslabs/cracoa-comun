@@ -25,6 +25,14 @@ const RESIDENTS: Resident[] = [
         registeredSince: '19980612',
         household: 1,
     },
+    {
+        // El certificado de pruebas del kit de Cl@ve: con él se entra en su entorno de pruebas.
+        idNumber: '99999972C',
+        name: 'Carmen Prueba Ruiz',
+        address: 'Calle de Bravo Murillo 12, 1.º C',
+        registeredSince: '20190204',
+        household: 3,
+    },
 ];
 
 export class FictionalResidents implements Residents {

@@ -6,6 +6,7 @@ import type { Chain } from '../../ports/chain.port.js';
 import type { KeyStore } from '../../ports/key-store.port.js';
 import type { OneTimeStore } from '../../ports/one-time-store.port.js';
 import type { Residents } from '../../ports/residents.port.js';
+import type { Identification } from '../identification/identification.js';
 import { openKeyOf, publicKeyOf } from '../registry/certification.js';
 
 export interface IssuanceDeps {
@@ -19,6 +20,8 @@ export interface IssuanceDeps {
     residents: Residents;
     certificates: CertificateRepository;
     printer: CertificatePrinter;
+    /** null, si no está configurado Cl@ve. */
+    identification: Identification | null;
     /** Los de las ofertas y los de acceso guardan el DNI o NIE de quien pide. */
     offers: OneTimeStore<string>;
     tokens: OneTimeStore<string>;

@@ -5,6 +5,13 @@ const required = (name: string): string => {
     return value;
 };
 
+export interface ClaveConfig {
+    url: string;
+    provider: string;
+    credentialsPath: string;
+    gatewayCertificatePath: string;
+}
+
 export interface Config {
     port: number;
     databaseUrl: string;
@@ -15,8 +22,16 @@ export interface Config {
     adminOrganization: string;
     publicUrl: string | null;
     issuer: string | null;
+    clave: ClaveConfig | null;
     proverPath: string | null;
 }
+
+const loadClave = (): ClaveConfig | null => {
+    const names = ['COMUN_CLAVE_URL', 'COMUN_CLAVE_PROVIDER', 'COMUN_CLAVE_KEY', 'COMUN_CLAVE_CERT'];
+    if (!names.some((name) => process.env[name]?.trim())) return null;
+    const [url, provider, credentialsPath, gatewayCertificatePath] = names.map(required);
+    return { url, provider, credentialsPath, gatewayCertificatePath };
+};
 
 export const loadConfig = (): Config => {
     const appSecret = required('CRACOA_APP_SECRET');
@@ -38,6 +53,7 @@ export const loadConfig = (): Config => {
         publicUrl: process.env.COMUN_PUBLIC_URL?.trim() || null,
         // El organismo que emite los certificados. Sin él no se emite ninguno.
         issuer,
+        clave: loadClave(),
         // El ejecutable de stark/prover, que ya va en la imagen. Sin él no se comprueban los 3 años en el padrón.
         proverPath: process.env.COMUN_PROVER?.trim() || null,
     };
@@ -49,3 +65,6 @@ export const APP_NAME = 'Cracoa Común';
 
 /** Lo que duran la oferta, el token y el nonce al pedir un certificado. */
 export const TOKEN_SECONDS = 300;
+
+/** Lo que tiene una persona para identificarse en Cl@ve y volver. */
+export const IDENTIFICATION_SECONDS = 600;

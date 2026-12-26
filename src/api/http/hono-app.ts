@@ -2,6 +2,7 @@ import { Hono, MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { CracoaEnv } from '@raventoolslabs/cracoa-app-kit/server';
 import { publicRoutes } from './routes/public.routes.js';
+import { claveRoutes } from './routes/clave.routes.js';
 import { issuerRoutes } from './routes/issuer.routes.js';
 import { registryRoutes } from './routes/registry.routes.js';
 import { handleMcp } from '../mcp/mcp-server.js';
@@ -47,6 +48,7 @@ export const createApp = (deps: AppDeps) =>
         .get('/health', (c) => c.text('ok'))
         .route('/api/registry', registryRoutes(deps))
         .route('/api/public/issuer', issuerRoutes(deps.issuance))
+        .route('/api/public/clave', claveRoutes(deps.issuance))
         .route('/api/public', publicRoutes(deps))
         .all('/mcp', deps.mcpAuth, (c) => handleMcp(c.req.raw, deps))
         .onError((error, c) => {

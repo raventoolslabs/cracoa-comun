@@ -209,6 +209,23 @@ Para desarrollar, carga la carpeta `extension/dist` en `chrome://extensions`:
 - **Para probar todo en local**, `pnpm dev` necesita esa misma dirección en `COMUN_PUBLIC_URL` y **una red propia**: con ella
   puesta el servidor también publica y registra, y lo que se escribe en la red no se borra.
 
+## Fase 5: identificarse con Cl@ve
+
+`src/infrastructure/clave` envía a la persona a Cl@ve y comprueba la respuesta firmada (SAML 2.0) con `node-saml`. Solo vale si la
+firma la pasarela configurada, contesta a una petición de los últimos 10 minutos que no se ha usado, va dirigida a esta aplicación,
+identifica a alguien con nivel sustancial o alto y esa persona está en el padrón ficticio. De los demás no se guarda ni se
+registra nada.
+
+- **En local**, `pnpm clave` simula la pasarela en el puerto 6304, deja elegir persona y dice qué poner en `.env`. Crea sus claves en
+  `.clave/`, sin versionar.
+- **En el entorno de pruebas de Cl@ve** (Servicios Estables) se usa el proveedor de demostración del
+  [kit oficial](https://administracionelectronica.gob.es/ctt/clave/descargas), con su certificado de pruebas 99999972C. Es compartido:
+  pueden cambiarlo sin avisar. Un uso que no sea este laboratorio necesita el alta de un organismo, y entonces solo cambian las
+  variables `COMUN_CLAVE_*` (`.env.example`).
+- **El certificado de la pasarela** caduca el 14 de mayo de 2027. El vigente está en
+  `https://se-pasarela.clave.gob.es/Proxy2/Certificates`.
+- **El navegador tiene que enviar `Referer`** a Cl@ve: con `Referrer-Policy: no-referrer` responde `invalid.sp.domain`.
+
 ## Fase 4: comprobar un certificado
 
 En `/comun/public/verify`, con el código del certificado y el DNI o NIE de la persona, el navegador confirma que está
