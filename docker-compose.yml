@@ -20,6 +20,11 @@ services:
       - COMUN_ADMIN_ORGANIZATION=${COMUN_ADMIN_ORGANIZATION:?Falta COMUN_ADMIN_ORGANIZATION (.env.example)}
       # Opcional: sin él no se emiten certificados.
       - COMUN_ISSUER=${COMUN_ISSUER:-}
+      # Opcional: Cl@ve. Los dos ficheros van en COMUN_CLAVE_PATH, la carpeta del servidor que se monta abajo.
+      - COMUN_CLAVE_URL=${COMUN_CLAVE_URL:-}
+      - COMUN_CLAVE_PROVIDER=${COMUN_CLAVE_PROVIDER:-}
+      - COMUN_CLAVE_KEY=${COMUN_CLAVE_KEY:-}
+      - COMUN_CLAVE_CERT=${COMUN_CLAVE_CERT:-}
     volumes:
       # Con escritura: aquí se guardan las claves nuevas. Si no existe, que falle y no se cree vacía.
       - type: bind
@@ -27,6 +32,11 @@ services:
         target: /keys
         bind:
           create_host_path: false
+      # Sin Cl@ve, se queda vacía.
+      - type: bind
+        source: ${COMUN_CLAVE_PATH:-./network/clave}
+        target: /clave
+        read_only: true
     networks:
       - raventoolslabs
       - db

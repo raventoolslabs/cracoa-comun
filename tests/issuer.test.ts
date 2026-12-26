@@ -12,6 +12,7 @@ import type { CertificateRepository } from '../src/app/ports/certificate.reposit
 import type { Chain, Hex } from '../src/app/ports/chain.port.js';
 import type { KeyStore } from '../src/app/ports/key-store.port.js';
 import type { ResidenceProver } from '../src/app/ports/residence-prover.port.js';
+import type { Identification, Identified } from '../src/app/use-cases/identification/identification.js';
 import type { IssuanceDeps } from '../src/app/use-cases/issuance/issuer.js';
 import { RegisterCertificatesHandler } from '../src/app/use-cases/issuance/register-certificates.handler.js';
 import { type Certificate, expiryOf } from '../src/domain/entities/certificate.js';
@@ -56,7 +57,10 @@ const certificates: CertificateRepository = {
             .slice(0, limit)
             .map((item) => ({ ...item })),
     complete: async ({ documentId }, done) =>
-        void Object.assign(saved.find((item) => item.documentId === documentId)!, done),
+        void Object.assign(
+            saved.find((item) => item.documentId === documentId)!,
+            done,
+        ),
 };
 const chain = {
     registry: async () => ({ organisms: [organism], authorities: [{ code: authority.code, removedAt: 0n }] }),
@@ -65,7 +69,10 @@ const chain = {
         assert.equal(account, ACCOUNT);
         if (chainFails === 'before') throw new Error('chain down');
         // Como el contrato: si uno ya está, no entra ninguno.
-        assert.ok(entries.every(({ documentId }) => !onChain.has(documentId)), 'registered twice');
+        assert.ok(
+            entries.every(({ documentId }) => !onChain.has(documentId)),
+            'registered twice',
+        );
         for (const { documentId, capturedOn, expiresAt, root } of entries) {
             onChain.set(documentId, { capturedOn, expiresAt, root });
         }
@@ -90,7 +97,13 @@ const prover: ResidenceProver = {
 const settled = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 const start = (issuance: IssuanceDeps | null, residenceProver: ResidenceProver | null = prover) =>
-    createApp({ issuance, certificates, prover: residenceProver, adminOrganization: 'org-1', mcpAuth: createMiddleware(async () => {}) } as unknown as AppDeps);
+    createApp({
+        issuance,
+        certificates,
+        prover: residenceProver,
+        adminOrganization: 'org-1',
+        mcpAuth: createMiddleware(async () => {}),
+    } as unknown as AppDeps);
 
 beforeEach(() => {
     [saved, onChain, batches, chainFails] = [[], new Map(), 0, null];
@@ -114,6 +127,7 @@ beforeEach(() => {
         chain,
         keys,
         residents: new FictionalResidents(),
+        identification: { identified: new MemoryOneTimeStore<Identified>(300) } as unknown as Identification,
         certificates,
         printer: new PdfCertificatePrinter('https://comun.example.org'),
         offers: new MemoryOneTimeStore(300),
@@ -252,6 +266,22 @@ describe('issuing', () => {
         assert.equal((await call('/token', { method: 'POST' })).body.error, 'invalid_request');
         assert.equal((await post('/offers', { idNumber: '12345678Z' })).status, 400);
         assert.equal(saved.length, 0);
+    });
+
+    it('offers it once to who has identified, in the browser that started', async () => {
+        const identify = () => deps.identification!.identified.issue({ idNumber: '99999999R', browser: 'mine' });
+        const ask = (code: string, browser?: string) =>
+            post('/offers', { code }, browser ? { Cookie: `comun_browser=${browser}` } : {});
+
+        const code = identify();
+        const { status, body } = await ask(code, 'mine');
+        assert.equal(status, 201);
+        assert.deepEqual(body.resident, { idNumber: '99999999R', name: 'Ana García López' });
+        assert.equal(body.offer.credential_issuer, ISSUER_URL);
+        assert.equal((await ask(code, 'mine')).status, 400, 'used');
+        // Quien preparó la petición tiene el secreto y no el código; quien se identificó, al revés.
+        assert.equal((await ask('nope', 'mine')).status, 400);
+        for (const browser of [undefined, 'another']) assert.equal((await ask(identify(), browser)).status, 400);
     });
 
     it('offers nothing if the organism could not register it', async () => {
@@ -463,7 +493,10 @@ describe('checking a certificate', () => {
         const { csv } = await issueTo();
         const [id, access] = [documentIdOf(csv), await accessFor('99999999R', csv)];
         const answers = await Promise.all([residence(id, access), residence(id, access)]);
-        assert.deepEqual(answers.map(({ status }) => status), [202, 202]);
+        assert.deepEqual(
+            answers.map(({ status }) => status),
+            [202, 202],
+        );
         await settled();
 
         const proof = await residence(id, access);

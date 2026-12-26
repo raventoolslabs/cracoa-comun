@@ -235,23 +235,23 @@ La demostración se aprueba si se cumplen todos con usuarios ficticios:
 
 Primera entrega:
 
-- [ ] Ana pide el certificado en la wallet y lo recibe con su CSV y su QR
-- [ ] Ana completa el proceso sin ver ninguna referencia a claves, firmas o blockchain
-- [ ] Con el CSV y el DNI, un tercero comprueba «empadronada en Madrid» en su navegador sin recibir el PDF, el nombre ni la dirección
-- [ ] Funciona igual con un NIE
-- [ ] El CSV de Ana con otro DNI devuelve «no coincide»
-- [ ] Un certificado revocado o caducado se muestra como tal
-- [ ] Con la red apagada, el resultado es «no se puede comprobar ahora», nunca «no válido»
-- [ ] Un dato alterado, como otro municipio, o asociado a otro documento se rechaza
-- [ ] El NFT no se puede transferir y solo su emisor puede revocarlo
-- [ ] En la cadena no aparecen nombres, DNI, NIE, el valor del CSV ni hashes individuales de datos personales; solo la raíz del árbol
-- [ ] Cualquiera consulta los organismos y sus claves públicas sin registrarse
-- [ ] Se rechaza un documento de un organismo sin certificado de una entidad aceptada, o firmado con una clave dada de baja antes de emitirlo
-- [ ] Tras cambiar la clave de un organismo, sus documentos anteriores se siguen verificando
-- [ ] Las huellas del registrador y de la primera entidad certificadora coinciden con las publicadas fuera de la red
-- [ ] Con el CSV de un anuncio del boletín, cualquiera ve el documento completo y comprueba su firma sin DNI
-- [ ] Solo la cuenta del boletín puede crear NFT públicos; los demás organismos no pueden publicar el valor del CSV ni el hash del PDF
-- [ ] Una entidad certificadora no puede añadirse ni añadir a otra a la lista
+- [x] Ana pide el certificado en la wallet y lo recibe con su CSV y su QR
+- [x] Ana completa el proceso sin ver ninguna referencia a claves, firmas o blockchain
+- [x] Con el CSV y el DNI, un tercero comprueba «empadronada en Madrid» en su navegador sin recibir el PDF, el nombre ni la dirección
+- [x] Funciona igual con un NIE
+- [x] El CSV de Ana con otro DNI devuelve «no coincide»
+- [x] Un certificado revocado o caducado se muestra como tal
+- [x] Con la red apagada, el resultado es «no se puede comprobar ahora», nunca «no válido»
+- [x] Un dato alterado, como otro municipio, o asociado a otro documento se rechaza
+- [x] El NFT no se puede transferir y solo su emisor puede revocarlo
+- [x] En la cadena no aparecen nombres, DNI, NIE, el valor del CSV ni hashes individuales de datos personales; solo la raíz del árbol
+- [x] Cualquiera consulta los organismos y sus claves públicas sin registrarse
+- [x] Se rechaza un documento de un organismo sin certificado de una entidad aceptada, o firmado con una clave dada de baja antes de emitirlo
+- [x] Tras cambiar la clave de un organismo, sus documentos anteriores se siguen verificando
+- [x] Las huellas del registrador y de la primera entidad certificadora coinciden con las publicadas fuera de la red
+- [x] Con el CSV de un anuncio del boletín, cualquiera ve el documento completo y comprueba su firma sin DNI
+- [x] Solo la cuenta del boletín puede crear NFT públicos; los demás organismos no pueden publicar el valor del CSV ni el hash del PDF
+- [x] Una entidad certificadora no puede añadirse ni añadir a otra a la lista
 
 Segunda entrega:
 
@@ -273,7 +273,7 @@ El mayor riesgo es legal: la [Ley 39/2015](https://www.boe.es/buscar/act.php?id=
 | Datos personales en un registro que no se borra | Identificadores aleatorios, datos fuera de la cadena y evaluación de impacto |
 | Alguien confunde la demostración con un certificado real | Marca «PRUEBA, SIN VALIDEZ LEGAL», nombre y diseño propios |
 | Las claves en JavaScript están menos protegidas que en el hardware del móvil | Aceptado en el laboratorio; módulo nativo antes de cualquier piloto real |
-| Cl@ve de pruebas exige alta, o su kit no admite nuestra URL | La primera entrega no lo necesita; el organismo solicita el alta para la fase 5 |
+| El proveedor de demostración de Cl@ve es compartido: pueden cambiarlo o cerrarlo sin avisar | Aceptado en el laboratorio; para algo más, el alta de un organismo, y solo cambia la configuración |
 | La prueba STARK no cumple los límites | La demostración no depende de ella; las condiciones habituales se firman de antemano |
 | Otra persona copia el CSV y lo presenta como suyo | El DNI debe coincidir y quien verifica comprueba la identidad; en el modo anónimo, la wallet firma un reto |
 | Quien tiene el CSV prueba todos los DNI hasta acertar | El servidor solo da el código del DNI a quien ya acierta, y corta a quien falla muchas veces; Argon2 encarece cada intento |
@@ -288,8 +288,8 @@ No se usarán las pruebas Groth16 de RISC Zero, porque dependen de curva elípti
 
 El equipo ya cubre Solidity. Hacen falta además TypeScript para servicios y wallet, operación de nodos, Rust para las fases 0 y 4, Java para la fase 7 y apoyo jurídico antes de usar personas reales.
 
-- [ ] ¿Qué organismo actúa como titular y solicita el alta en Cl@ve?
-- [ ] ¿Funciona el kit de Cl@ve contra Servicios Estables sin alta previa, y lo permite soporte?
+- [ ] ¿Qué organismo actúa como titular y solicita el alta en Cl@ve? El laboratorio no lo necesita; un piloto real, sí
+- [x] ¿Funciona el kit de Cl@ve contra Servicios Estables sin alta previa? Sí: su proveedor de demostración acepta nuestra dirección (26 de diciembre de 2026). No se ha preguntado a soporte si admite este uso
 - [ ] ¿Qué condición se demuestra primero con STARK? Propuesta: «más de 3 años empadronada»
 - [ ] Si la red no responde, ¿se acepta para el acceso un estado firmado de pocos minutos? Propuesta: sí para acceder, no para firmar
 - [ ] ¿Qué organismo haría de registrador en un sistema real, y con qué competencia legal? En el piloto se simula

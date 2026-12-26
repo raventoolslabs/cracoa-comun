@@ -11,6 +11,8 @@ stark/verify-wasm/target
 stark/prover/target
 stark/verify-wasm/pkg
 network/data
+.clave
+network/clave
 network/.env
 contracts/out
 contracts/cache

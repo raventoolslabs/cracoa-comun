@@ -1,14 +1,16 @@
 import { CONFIGURATION_ID, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { getCookie } from 'hono/cookie';
 import { z } from 'zod';
+import { BROWSER_COOKIE } from './clave.routes.js';
 import { CreateOfferHandler } from '../../../app/use-cases/issuance/create-offer.handler.js';
 import { IssueCertificateHandler } from '../../../app/use-cases/issuance/issue-certificate.handler.js';
 import type { IssuanceDeps } from '../../../app/use-cases/issuance/issuer.js';
 import { IssuanceError, ValidationError } from '../../../domain/errors.js';
 import { TOKEN_SECONDS } from '../../../app/config.js';
 
-const offerBody = z.object({ idNumber: z.string().max(20) });
+const offerBody = z.union([z.object({ code: z.string().max(100) }), z.object({ idNumber: z.string().max(20) })]);
 // Sin credential_identifier: solo hay un tipo de certificado, y se pide por su configuración.
 const credentialBody = z.object({
     credential_configuration_id: z.string(),
@@ -24,12 +26,10 @@ const json = (c: Context) => c.req.json().catch(() => null);
  * /.well-known, fuera de /comun, y web/next.config.ts redirige aquí.
  */
 export const issuerRoutes = (deps: IssuanceDeps | null) => {
-    const routes = new Hono()
-        .use(bodyLimit({ maxSize: 16_384 }))
-        .use(async (c, next) => {
-            await next();
-            c.header('Cache-Control', 'no-store');
-        });
+    const routes = new Hono().use(bodyLimit({ maxSize: 16_384 })).use(async (c, next) => {
+        await next();
+        c.header('Cache-Control', 'no-store');
+    });
     if (!deps) {
         return routes.all('*', () => {
             throw new IssuanceError('temporarily_unavailable', 'COMUN_ISSUER is not set');
@@ -70,14 +70,17 @@ export const issuerRoutes = (deps: IssuanceDeps | null) => {
                     'pre-authorized_grant_anonymous_access_supported': true,
                 }),
             )
-            // El login falso: se elige quién se es. En la fase 5 lo sustituye Cl@ve.
+            // El login falso: se elige quién se es. Se borra al cambiar la pantalla (COMUN-44).
             .get('/residents', async (c) =>
                 c.json({ residents: (await residents.list()).map(({ idNumber, name }) => ({ idNumber, name })) }),
             )
             .post('/offers', async (c) => {
                 const body = offerBody.safeParse(await json(c));
                 if (!body.success) throw new ValidationError('Falta la persona.');
-                return c.json(await createOffer.execute(body.data.idNumber), 201);
+                if ('idNumber' in body.data) return c.json(await createOffer.execute(body.data.idNumber), 201);
+
+                const { resident, offer } = await createOffer.identified(body.data.code, getCookie(c, BROWSER_COOKIE));
+                return c.json({ offer, resident: { idNumber: resident.idNumber, name: resident.name } }, 201);
             })
             .post('/token', async (c) => {
                 const form = await c.req.parseBody().catch(() => null);
