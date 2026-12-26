@@ -225,7 +225,7 @@ Todo va en TypeScript salvo tres piezas: los contratos, en Solidity; el programa
 
 Cada dato lleva su propio valor secreto aleatorio de al menos 128 bits, para que nadie pueda adivinar los datos ocultos a partir de su hash. El hash del PDF nunca se publica en los documentos de personas.
 
-La wallet usa una sola clave, la de acceso, en la primera entrega. La de firma, separada, llega en la fase 6.
+La wallet usa una sola clave, la de acceso, en la primera entrega. En la fase 6, cada certificado tiene la suya, y la de firma va aparte.
 
 La verificación de firmas XML de Cl@ve se deja en una librería mantenida; no se traduce a mano.
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, type TestContext } from 'node:test';
 import { documentIdOf } from '@comun/core/csv';
 import { accessOf, type CertificateKey, dniCode, type Field, rootFromDisclosure, rootOf } from '@comun/core/disclosure';
-import { createProof, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
+import { certificateKeys, createProof, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
 import { generateKeyPair, type KeyPair, ROOT_CONTEXT, verify } from '@comun/core/pqc';
 import { fingerprintOf, issueCertificate } from '@comun/core/x509';
 import { createMiddleware } from 'hono/factory';
@@ -336,9 +336,23 @@ describe('the wallet', () => {
     it('gets the certificate of an offer', async (t) => {
         connect(t);
         const { offer } = (await ask('X0000000T')).body;
-        const credential = await claimForWallet(ISSUER_URL, readOffer(offer, ISSUER_URL)!, wallet);
+        const credential = await claimForWallet(ISSUER_URL, readOffer(offer, ISSUER_URL)!, wallet.seed);
         assert.equal(credential.fields[0].value, 'Omar Benali');
         assert.equal(documentIdOf(credential.csv), saved[0].documentId);
+    });
+
+    it('uses another key for each certificate, that it can work out again', async (t) => {
+        connect(t);
+        const keyOf = ({ fields }: Credential) => fields.find(({ key }) => key === 'holder_key')!.value;
+        const [a, b] = [
+            await claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet.seed),
+            await claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet.seed),
+        ];
+        assert.notEqual(keyOf(a), keyOf(b));
+        for (const [i, credential] of [a, b].entries()) {
+            const { publicKey } = certificateKeys(wallet.seed, saved[i].holder!.nonce);
+            assert.equal(fingerprintOf(publicKey), keyOf(credential));
+        }
     });
 
     it('does not keep one that is altered or for another wallet', async (t) => {
@@ -357,7 +371,10 @@ describe('the wallet', () => {
         ];
         for (const change of changes) {
             const mock = connect(t, change);
-            await assert.rejects(claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet), /not for this wallet/);
+            await assert.rejects(
+                claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet.seed),
+                /not for this wallet/,
+            );
             mock.mock.restore();
         }
     });
@@ -368,7 +385,7 @@ describe('the wallet', () => {
                 ? { ...(body as object), token_endpoint: 'https://other.example.org/token' }
                 : body,
         );
-        await assert.rejects(claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet), /not of this issuer/);
+        await assert.rejects(claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet.seed), /not of this issuer/);
 
         const { offer } = (await ask('99999999R')).body;
         const strange = [

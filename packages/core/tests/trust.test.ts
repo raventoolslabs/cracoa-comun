@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { generateCsv } from '../src/csv.js';
-import { createFields, disclose, DISCLOSED_KEYS, rootOf } from '../src/disclosure.js';
+import { createFields, disclose, DISCLOSED_KEYS, PRESENTED_KEYS, rootOf } from '../src/disclosure.js';
 import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, generateKeyPair, ROOT_CONTEXT, sign } from '../src/pqc.js';
 import {
     type AnnouncementEvidence,
@@ -131,7 +131,7 @@ describe('checkCertificate', () => {
     const fields = create();
     const good: CertificateEvidence = {
         ...evidence,
-        dniCode: 'aa',
+        owner: { key: 'dni_code', value: 'aa' },
         disclosures: disclose(fields, DISCLOSED_KEYS),
         signature: sign(rootOf(fields), bulletin.secretKey, { context: ROOT_CONTEXT }),
         document: { contentHash: hex(rootOf(fields)), registeredAt: START + 100n },
@@ -140,7 +140,18 @@ describe('checkCertificate', () => {
 
     it('accepts the disclosed data of a registered certificate', () => assert.equal(check({}), null));
 
-    it('rejects the DNI or NIE of someone else', () => assert.equal(check({ dniCode: 'ab' }), 'content'));
+    it('rejects the DNI or NIE of someone else', () => {
+        assert.equal(check({ owner: { key: 'dni_code', value: 'ab' } }), 'content');
+    });
+
+    it('accepts the key of its holder instead of the DNI or NIE, and only that one', () => {
+        const disclosures = disclose(fields, PRESENTED_KEYS);
+        assert.equal(check({ disclosures, owner: { key: 'holder_key', value: 'bb' } }), null);
+        assert.equal(check({ disclosures, owner: { key: 'holder_key', value: 'aa' } }), 'content');
+        // Ni un dato por otro: el código del DNI no es una clave.
+        assert.equal(check({ owner: { key: 'holder_key', value: 'aa' } }), 'content');
+        assert.equal(check({ disclosures, owner: { key: 'dni_code', value: 'bb' } }), 'content');
+    });
 
     it('rejects altered, missing or foreign data', () => {
         const [municipality, code] = good.disclosures;
@@ -170,7 +181,11 @@ describe('checkCertificate', () => {
 
     it('rejects a signature from someone else, for another use or with a closed key', () => {
         const signed = (by: Holder, context: Uint8Array) => sign(rootOf(fields), by.secretKey, { context });
-        for (const signature of [signed(stranger, ROOT_CONTEXT), signed(bulletin, DOCUMENT_CONTEXT), new Uint8Array()]) {
+        for (const signature of [
+            signed(stranger, ROOT_CONTEXT),
+            signed(bulletin, DOCUMENT_CONTEXT),
+            new Uint8Array(),
+        ]) {
             assert.equal(check({ signature }), 'signature');
         }
         const [first] = evidence.organism.keys;

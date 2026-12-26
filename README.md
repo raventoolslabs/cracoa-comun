@@ -190,11 +190,11 @@ certificados. Sin esa variable, o sin las de Cl@ve, no se emite ninguno.
 
 ## Fase 3: cartera (`extension/`)
 
-Una extensión de Chrome (Manifest V3) que solo guarda la identidad de la persona: la clave a la que va ligado cada
-certificado. Se abre para confirmar una petición, recibe el certificado, comprueba que es el suyo y se lo entrega a la
-página, que lo descarga. No guarda ninguno. Todavía no pide contraseña: la clave está sin cifrar (fase 6).
+Una extensión de Chrome (Manifest V3) que solo guarda la identidad de la persona: la semilla de la que sale la clave de cada
+certificado, distinta en cada uno. Se abre para confirmar una petición, recibe el certificado, comprueba que es el suyo y se lo entrega a la
+página, que lo descarga. No guarda ninguno. Pedir y demostrar no lleva contraseña: la semilla está sin cifrar.
 
-La versión 0.1 sí los guardaba. La página la reconoce y pide actualizarla antes de emitir nada (`WALLET_VERSION`).
+La página reconoce una cartera anterior y pide actualizarla antes de emitir nada (`WALLET_VERSION`).
 
 Se instala desde `/comun/public/wallet`, que da el zip y los pasos: en Windows y macOS, Chrome no deja instalar con un clic
 una extensión de fuera de su tienda. El zip lo crea `pnpm --filter extension build` en `web/public/public`, y la imagen de
@@ -208,6 +208,17 @@ Para desarrollar, carga la carpeta `extension/dist` en `chrome://extensions`:
   identidad.
 - **Para probar todo en local**, `pnpm dev` necesita esa misma dirección en `COMUN_PUBLIC_URL` y **una red propia**: con ella
   puesta el servidor también publica y registra, y lo que se escribe en la red no se borra.
+
+## Fase 6: demostrarlo sin dar el DNI
+
+En `/comun/public/verify`, quien comprueba crea un enlace que vale 10 minutos y una respuesta. La titular lo abre, escribe el código de su
+certificado y confirma en la cartera, que firma el reto. Quien comprueba ve el municipio, no el DNI, el nombre ni el código. El
+formato está en [docs/formato-arbol.md](docs/formato-arbol.md#titular).
+
+- **Los enlaces y las respuestas** están en memoria: al reiniciar `comun-api` hay que crear otro enlace.
+- **Los certificados anteriores a la cartera 0.3** no sirven para esto: hay que pedir otro. Con el DNI se siguen comprobando.
+- **Lo que no evita:** alguien puede reenviar a la titular un enlace ajeno y aprovechar su respuesta. Por eso la cartera avisa de que
+  solo se confirme si se esperaba. Y enseñar dos veces el mismo certificado se puede relacionar.
 
 ## Fase 5: identificarse con Cl@ve
 

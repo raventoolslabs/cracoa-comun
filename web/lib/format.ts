@@ -6,6 +6,8 @@ export const day = (date: string | Date): string =>
 export const longDay = (date: string | Date): string =>
     new Date(date).toLocaleDateString('es', { dateStyle: 'long', timeZone: TIME_ZONE });
 
+export const time = (date: Date): string => date.toLocaleTimeString('es', { timeStyle: 'short', timeZone: TIME_ZONE });
+
 /** Las fechas de los contratos, en segundos. */
 export const dayOf = (seconds: bigint): string => day(new Date(Number(seconds) * 1000));
 

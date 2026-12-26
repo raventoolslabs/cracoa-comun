@@ -3,11 +3,12 @@
 import type { Receipt } from '@comun/core/issuance';
 import Image from 'next/image';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Badge, Button, ButtonLink } from '@comun/ui/components';
+import { Badge, Button } from '@comun/ui/components';
 import { identify, type Identified, identifiedBy, useWallet } from '../../../lib/wallet';
 import clave from './clave.png';
 import { Delivered, download } from './delivered';
 import { Outcome, type OutcomeProps } from '../outcome';
+import { WalletNeeded } from '../wallet-needed';
 
 /** `start`: hay que identificarse. `identified`: ya se sabe quién es. */
 type State = 'start' | 'checking' | 'identified' | 'unidentified' | 'unknown' | 'unavailable' | 'waiting' | Receipt;
@@ -54,39 +55,7 @@ export function CertificateRequest() {
         setState(next);
     };
 
-    if (wallet === 'missing') {
-        return (
-            <Outcome
-                tone="warning"
-                icon="wallet"
-                title="Te falta la cartera"
-                text="Es una extensión de tu navegador con la que confirmas lo que pides. Instálala y vuelve a esta página."
-                action={
-                    <>
-                        <ButtonLink variant="primary" href="/comun/public/wallet">
-                            Instalar la cartera
-                        </ButtonLink>
-                        <Button onClick={() => window.location.reload()}>Volver a comprobar</Button>
-                    </>
-                }
-            />
-        );
-    }
-    if (wallet === 'outdated') {
-        return (
-            <Outcome
-                tone="warning"
-                icon="wallet"
-                title="Actualiza tu cartera"
-                text="La que tienes es de una versión anterior y no puede entregarte el certificado. Descárgala otra vez y sustituye la carpeta."
-                action={
-                    <ButtonLink variant="primary" href="/comun/public/wallet">
-                        Actualizar la cartera
-                    </ButtonLink>
-                }
-            />
-        );
-    }
+    if (wallet !== 'ready') return <WalletNeeded wallet={wallet} />;
     if (typeof state === 'object') return <Delivered delivery={state} onAnother={goTo('start')} />;
     if (state !== 'start' && state !== 'identified') {
         const actions: Record<typeof state, ReactNode> = {

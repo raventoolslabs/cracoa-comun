@@ -4,6 +4,7 @@ import type { CracoaEnv } from '@raventoolslabs/cracoa-app-kit/server';
 import { publicRoutes } from './routes/public.routes.js';
 import { claveRoutes } from './routes/clave.routes.js';
 import { issuerRoutes } from './routes/issuer.routes.js';
+import { presentationRoutes } from './routes/presentation.routes.js';
 import { registryRoutes } from './routes/registry.routes.js';
 import { handleMcp } from '../mcp/mcp-server.js';
 import { AnnouncementRepository } from '../../app/ports/announcement.repository.js';
@@ -13,9 +14,11 @@ import { KeyStore } from '../../app/ports/key-store.port.js';
 import { ProposalRepository } from '../../app/ports/proposal.repository.js';
 import { ResidenceProver } from '../../app/ports/residence-prover.port.js';
 import type { IssuanceDeps } from '../../app/use-cases/issuance/issuer.js';
+import type { PresentationDeps } from '../../app/use-cases/presentation/presentation.js';
 import {
     ChainUnavailableError,
     IssuanceError,
+    LinkExpiredError,
     ProverUnavailableError,
     RegistryRejection,
     ValidationError,
@@ -31,6 +34,8 @@ export interface AppDeps {
     proposals: ProposalRepository;
     // null, si falta el organismo emisor o Cl@ve: no se emiten certificados.
     issuance: IssuanceDeps | null;
+    // null, si falta el dominio público.
+    presentation: PresentationDeps | null;
     // Tras la segunda firma: hay algo que anunciar en el boletín.
     onConfirmed: () => void;
     // La organización de Cracoa cuyos administradores llevan el registro.
@@ -49,10 +54,12 @@ export const createApp = (deps: AppDeps) =>
         .route('/api/registry', registryRoutes(deps))
         .route('/api/public/issuer', issuerRoutes(deps.issuance))
         .route('/api/public/clave', claveRoutes(deps.issuance))
+        .route('/api/public/presentations', presentationRoutes(deps.presentation))
         .route('/api/public', publicRoutes(deps))
         .all('/mcp', deps.mcpAuth, (c) => handleMcp(c.req.raw, deps))
         .onError((error, c) => {
             if (error instanceof ValidationError) return c.json({ error: error.message, code: 'VALIDATION' }, 400);
+            if (error instanceof LinkExpiredError) return c.json({ error: error.message, code: 'LINK_EXPIRED' }, 410);
             if (error instanceof RegistryRejection) return c.json({ error: error.message, code: error.reason }, 409);
             if (error instanceof IssuanceError) {
                 if (error.code === 'temporarily_unavailable') console.error(`Issuer: ${error.message}`);

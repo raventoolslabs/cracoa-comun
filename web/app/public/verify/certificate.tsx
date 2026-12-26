@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Field, Heading } from '@comun/ui/components';
 import { day, shortName, withArticle } from '../../../lib/format';
 import { type CertificateVerification, verifyCertificate } from '../../../lib/verify-certificate';
 import { Outcome, type OutcomeProps } from '../outcome';
-import { Check } from './checks';
+import { Check, Facts } from './checks';
 import { Residence } from './residence';
 
 type State = 'form' | 'checking' | CertificateVerification;
@@ -143,14 +143,7 @@ function Confirmed({
                 <Heading className="text-[28px] leading-[1.12] sm:text-4xl">Empadronamiento confirmado</Heading>
             </div>
 
-            <dl className="mt-5 grid gap-px overflow-hidden rounded-[14px] border border-line bg-line-soft sm:mt-7 sm:grid-cols-2">
-                {data.map(([label, value]) => (
-                    <div key={label} className="bg-canvas px-[18px] py-3.5">
-                        <dt className="text-[13px] text-ink-mute">{label}</dt>
-                        <dd className="mt-0.5 font-semibold">{value}</dd>
-                    </div>
-                ))}
-            </dl>
+            <Facts data={data} />
             <Residence certificate={result} />
 
             <section className="mt-8">

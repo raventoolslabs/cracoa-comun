@@ -42,6 +42,18 @@ export function Checks({
     );
 }
 
+/** Lo que se ha confirmado, en una tabla. */
+export const Facts = ({ data }: { data: string[][] }) => (
+    <dl className="mt-5 grid gap-px overflow-hidden rounded-[14px] border border-line bg-line-soft sm:mt-7 sm:grid-cols-2">
+        {data.map(([label, value]) => (
+            <div key={label} className="bg-canvas px-[18px] py-3.5">
+                <dt className="text-[13px] text-ink-mute">{label}</dt>
+                <dd className="mt-0.5 font-semibold">{value}</dd>
+            </div>
+        ))}
+    </dl>
+);
+
 export const Check = ({ title, text }: { title: string; text: string }) => (
     <li className="flex gap-2.5">
         <span className="mt-0.5 text-brand">

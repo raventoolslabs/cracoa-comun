@@ -10,13 +10,15 @@ interface CertificateRow {
     captured_on: number;
     expires_at: Date;
     fields: { key: CertificateKey; value: string; salt: string }[];
+    holder_nonce: string | null;
+    holder_access: string | null;
     root: Buffer;
     signature: Buffer;
     registered_at: Date | null;
 }
 
 const COLUMNS =
-    'document_id, organization, organism, captured_on, expires_at, fields, root, signature, registered_at';
+    'document_id, organization, organism, captured_on, expires_at, fields, holder_nonce, holder_access, root, signature, registered_at';
 
 const toCertificate = (row: CertificateRow): Certificate => ({
     documentId: row.document_id,
@@ -25,6 +27,7 @@ const toCertificate = (row: CertificateRow): Certificate => ({
     capturedOn: row.captured_on,
     expiresAt: row.expires_at,
     fields: row.fields.map(({ salt, ...field }) => ({ ...field, salt: new Uint8Array(Buffer.from(salt, 'base64')) })),
+    holder: row.holder_nonce && row.holder_access ? { nonce: row.holder_nonce, access: row.holder_access } : null,
     root: new Uint8Array(row.root),
     signature: new Uint8Array(row.signature),
     registeredAt: row.registered_at,
@@ -40,8 +43,9 @@ export class PgCertificateRepository implements CertificateRepository {
         }));
         await this.pool.query(
             `INSERT INTO app_comun.certificate
-                 (document_id, organization, organism, captured_on, expires_at, fields, root, signature)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                 (document_id, organization, organism, captured_on, expires_at, fields, holder_nonce, holder_access, root,
+                  signature)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
             [
                 certificate.documentId,
                 certificate.organization,
@@ -49,6 +53,8 @@ export class PgCertificateRepository implements CertificateRepository {
                 certificate.capturedOn,
                 certificate.expiresAt,
                 JSON.stringify(fields),
+                certificate.holder?.nonce,
+                certificate.holder?.access,
                 certificate.root,
                 certificate.signature,
             ],

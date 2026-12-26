@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { AppDeps } from '../hono-app.js';
+import { base64, disclosedJson } from '../disclosed.js';
 import { attemptLimit } from '../middlewares/attempt-limit.middleware.js';
 import { AnnouncementSummary } from '../../../app/ports/announcement.repository.js';
 import { ReadContractHandler } from '../../../app/use-cases/registry/read-contract.handler.js';
@@ -35,8 +36,6 @@ const summaryOf = (announcement: AnnouncementSummary) => ({
     summary: announcement.summary,
 });
 
-const base64 = (bytes: Uint8Array | null) => bytes && Buffer.from(bytes).toString('base64');
-
 /** Sin sesión. */
 export const publicRoutes = ({ chain, announcements, certificates, prover, adminOrganization }: AppDeps) => {
     const read = new ReadContractHandler(chain);
@@ -55,7 +54,7 @@ export const publicRoutes = ({ chain, announcements, certificates, prover, admin
                 if (!found) return c.json({ error: 'Announcement not found', code: 'NOT_FOUND' }, 404);
                 return c.json({
                     ...summaryOf(found),
-                    signature: base64(found.signature),
+                    signature: found.signature && base64(found.signature),
                 });
             })
             .get('/announcements/:documentId/pdf', async (c) => {
@@ -72,14 +71,7 @@ export const publicRoutes = ({ chain, announcements, certificates, prover, admin
                 c.header('Cache-Control', 'no-store');
                 const found = await disclose.execute(c.req.param('documentId'), await accessIn(c));
                 if (!found) return c.json(NOT_FOUND, 404);
-                return c.json({
-                    disclosures: found.disclosures.map(({ salt, path, ...item }) => ({
-                        ...item,
-                        salt: base64(salt),
-                        path: path.map(base64),
-                    })),
-                    signature: base64(found.signature),
-                });
+                return c.json(disclosedJson(found));
             })
             // La prueba; 202, si aún se está generando; 204, si no lleva más de 3 años.
             .post('/certificates/:documentId/residence', attempts, bodyLimit({ maxSize: 1024 }), async (c) => {

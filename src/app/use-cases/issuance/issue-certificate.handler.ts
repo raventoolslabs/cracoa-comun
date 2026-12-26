@@ -34,19 +34,19 @@ export class IssueCertificateHandler {
         const idNumber = tokens.take(token)!;
         // De uno en uno: cada código de DNI ocupa 64 MiB.
         this.waiting++;
-        const turn = this.last.then(() => this.issue(idNumber, holder.publicKey)).finally(() => this.waiting--);
+        const turn = this.last.then(() => this.issue(idNumber, holder)).finally(() => this.waiting--);
         this.last = turn.catch(() => {});
         return turn;
     }
 
-    private async issue(idNumber: string, holderKey: Uint8Array): Promise<Delivery> {
+    private async issue(idNumber: string, holder: { publicKey: Uint8Array; nonce: string }): Promise<Delivery> {
         const { organization, residents, certificates, printer } = this.deps;
         const resident = await residents.find(idNumber);
         if (!resident) throw new IssuanceError('temporarily_unavailable', 'The resident is gone');
         const { code, name, secretKey } = await readyIssuer(this.deps);
 
         const csv = generateCsv();
-        const unsigned = await newCertificate(resident, { csv, holderKey, now: new Date(), organization, organism: code });
+        const unsigned = await newCertificate(resident, { csv, holder, now: new Date(), organization, organism: code });
         const certificate = { ...unsigned, signature: sign(unsigned.root, secretKey, { context: ROOT_CONTEXT }) };
         const { capturedOn, expiresAt } = certificate;
         const pdf = await printer.print({ resident, issuer: name, csv, capturedOn, expiresAt });

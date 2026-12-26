@@ -43,7 +43,7 @@ El organismo firma la raíz (32 bytes) con ML-DSA-65 (FIPS 204, variante pura) y
 | 3 | `address` | `Calle Mayor 1, 3.º B` |
 | 4 | `registered_since` | `20210315` |
 | 5 | `household` | `2` |
-| 6 | `holder_key` | huella de la clave de acceso de la cartera que lo pidió: SHA-256, en hexadecimal |
+| 6 | `holder_key` | huella de la clave de este certificado en la cartera que lo pidió (abajo): SHA-256, en hexadecimal |
 | 7 | `issued_on` | `20261226`, el mismo día que `capturedOn` en la red |
 
 Quien verifica comprueba que la clave y el índice de cada dato son los de esta tabla.
@@ -56,6 +56,27 @@ bytes de `SHA-256("cracoa-comun:dni-code:v1:" ‖ CSV)`.
 datos: demuestra que conoce el DNI o NIE y el CSV sin decirlos. Hace falta porque el identificador del documento es público en
 la red. Quien solo tiene el CSV no recibe el código, así que no puede probar números por su cuenta: necesita una petición por
 cada uno, y el servidor corta a quien falla muchas veces.
+
+## Titular
+
+**Clave del certificado**: un par ML-DSA-65 que sale de `HKDF-SHA-256(semilla de la cartera, info)`, sin sal y con 32 bytes, donde
+`info` es `"cracoa-comun:holder-key:v1:" ‖ c_nonce`, el nonce de OpenID4VCI con el que se pidió. Cada certificado tiene la suya, para
+que no se relacionen entre sí, y la cartera no guarda ninguna.
+
+**Acceso de la titular**: `SHA-256("cracoa-comun:holder-access:v1:" ‖ CSV)`, en hexadecimal. Con él, el servidor devuelve el
+`c_nonce`. Los certificados anteriores a la versión 3 de la cartera no lo tienen: solo se comprueban con el DNI o NIE.
+
+**Demostración**: quien comprueba crea un reto de 32 bytes, en hexadecimal, y lo envía detrás de `#` en un enlace. La cartera contesta
+con un JWT firmado con la clave del certificado:
+
+| Parte | Contenido |
+|---|---|
+| Cabecera | `typ` = `comun-presentation+jwt`, `alg` = `ML-DSA-65` y la clave pública en `jwk` |
+| Cuerpo | `aud` (el identificador del emisor), `iat`, `nonce` (el reto) y `document` (el identificador del certificado) |
+
+La respuesta se deja en `SHA-256("cracoa-comun:link:v1:" ‖ reto)`, con `municipality`, `holder_key` y la firma de la raíz. Quien
+comprueba exige su reto, que la huella de la clave sea `holder_key` y lo mismo que con el DNI: la raíz registrada, vigente y firmada por
+un organismo de confianza.
 
 ## Divulgación
 

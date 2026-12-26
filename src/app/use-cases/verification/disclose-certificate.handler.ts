@@ -3,6 +3,11 @@ import { accessOf, disclose, DISCLOSED_KEYS } from '@comun/core/disclosure';
 import type { Certificate } from '../../../domain/entities/certificate.js';
 import type { CertificateRepository } from '../../ports/certificate.repository.js';
 
+export const sameText = (expected: string, given: string): boolean => {
+    const [a, b] = [Buffer.from(expected), Buffer.from(given)];
+    return a.length === b.length && timingSafeEqual(a, b);
+};
+
 /** El certificado, si quien pregunta demuestra que conoce su CSV y su DNI o NIE. Que no exista se responde igual. */
 export const openCertificate = async (
     certificates: CertificateRepository,
@@ -12,9 +17,7 @@ export const openCertificate = async (
 ): Promise<Certificate | null> => {
     const found = await certificates.find(organization, documentId);
     const code = found?.fields.find(({ key }) => key === 'dni_code');
-    if (!code) return null;
-    const [expected, given] = [accessOf(code.value), access].map((text) => Buffer.from(text));
-    return expected.length === given.length && timingSafeEqual(expected, given) ? found : null;
+    return code && sameText(accessOf(code.value), access) ? found : null;
 };
 
 /** El municipio y el código del DNI, con lo justo para llegar a la raíz. El resultado lo decide quien comprueba. */

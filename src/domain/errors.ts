@@ -39,6 +39,14 @@ export class IdentificationError extends Error {
     }
 }
 
+// Un enlace para demostrar un certificado que ha caducado, ya tiene respuesta o no existe.
+export class LinkExpiredError extends Error {
+    constructor() {
+        super('The link is not valid anymore');
+        this.name = 'LinkExpiredError';
+    }
+}
+
 // La red no responde. Lo que no depende de ella sigue funcionando.
 export class ChainUnavailableError extends Error {
     constructor(cause: unknown) {
