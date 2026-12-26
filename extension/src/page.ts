@@ -19,6 +19,11 @@ import type { AnswerMessage, RequestMessage } from './messages.js';
         });
 
     Object.defineProperty(window, 'comun', {
-        value: Object.freeze({ receive: ask('receive'), present: ask('present'), version }),
+        value: Object.freeze({
+            receive: ask('receive'),
+            present: ask('present'),
+            createSignature: ask('createSignature'),
+            version,
+        }),
     });
 })();

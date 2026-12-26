@@ -190,9 +190,10 @@ certificados. Sin esa variable, o sin las de Cl@ve, no se emite ninguno.
 
 ## Fase 3: cartera (`extension/`)
 
-Una extensión de Chrome (Manifest V3) que solo guarda la identidad de la persona: la semilla de la que sale la clave de cada
+Una extensión de Chrome (Manifest V3) que solo guarda la identidad y la firma de la persona: la semilla de la que sale la clave de cada
 certificado, distinta en cada uno. Se abre para confirmar una petición, recibe el certificado, comprueba que es el suyo y se lo entrega a la
 página, que lo descarga. No guarda ninguno. Pedir y demostrar no lleva contraseña: la semilla está sin cifrar.
+La clave de la firma va aparte, cifrada con la contraseña que elige la persona.
 
 La página reconoce una cartera anterior y pide actualizarla antes de emitir nada (`WALLET_VERSION`).
 
@@ -219,6 +220,15 @@ formato está en [docs/formato-arbol.md](docs/formato-arbol.md#titular).
 - **Los certificados anteriores a la cartera 0.3** no sirven para esto: hay que pedir otro. Con el DNI se siguen comprobando.
 - **Lo que no evita:** alguien puede reenviar a la titular un enlace ajeno y aprovechar su respuesta. Por eso la cartera avisa de que
   solo se confirme si se esperaba. Y enseñar dos veces el mismo certificado se puede relacionar.
+
+## Fase 6: la firma de una persona
+
+En `/comun/public/signature` la persona se identifica con Cl@ve y elige una contraseña en la cartera, que crea la clave. La certifica
+durante un año la entidad que certifica al organismo de `COMUN_ISSUER`, así que este servidor tiene que custodiar su clave. En la misma
+página se anula, también sin la cartera. El formato está en [docs/firma.md](docs/firma.md).
+
+- **Qué se guarda:** el DNI o NIE, la raíz y las fechas (`app_comun.signing_certificate`). El DNI hace falta para anularla.
+- **La red:** solo la raíz, en el mismo lote que los certificados. Hasta entonces, cerca de un minuto, no se puede comprobar.
 
 ## Fase 6: servicio de fecha
 

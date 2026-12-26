@@ -4,12 +4,15 @@ import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { DOCUMENT_REGISTRY, documentRegistryAbi } from '@comun/core/contracts';
 import { documentIdOf, formatCsv, parseCsv } from '@comun/core/csv';
 import { disclose } from '@comun/core/disclosure';
 import { generateKeyPair } from '@comun/core/pqc';
+import { openSeed, type SealedSeed, signingEntry } from '@comun/core/signing';
 import { imprintOf, readTimestamp } from '@comun/core/timestamp';
-import { readCertificate } from '@comun/core/x509';
+import { readCertificate, readPersonCertificate } from '@comun/core/x509';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
+import { createPublicClient, http, stringToHex } from 'viem';
 import { claim, readOffer } from '../extension/src/issuance.js';
 import {
     ADMIN_URL,
@@ -77,7 +80,9 @@ const look = async (name: string) => {
         assert.ok(extra <= 0, `${name} is ${extra}px too wide at ${size.width}`);
         const text = await page.locator('body').innerText();
         assert.match(text, /sin validez legal/i, name);
-        if (/^(pedir|demostrar)/.test(name)) assert.doesNotMatch(text, JARGON, name);
+        // Sin la cabecera, que lleva a «Mi firma».
+        const main = await page.locator('main').innerText();
+        if (/^(pedir|demostrar)/.test(name)) assert.doesNotMatch(main, JARGON, name);
         if (!SHOTS) continue;
         for (const colorScheme of ['light', 'dark'] as const) {
             await page.emulateMedia({ colorScheme });
@@ -194,11 +199,11 @@ describe('pedir un certificado', () => {
     let previous: Page;
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     /** Va a Cl@ve y vuelve; `who`, uno de los botones del simulado. */
-    const identify = async (who: string) => {
+    const identify = async (who: string, from = 'certificate') => {
         await button('Identificarme con Cl@ve').click();
         await page.waitForURL(CLAVE_URL);
         await page.getByRole('button', { name: who }).click();
-        await page.waitForURL(`${SITE}/certificate`);
+        await page.waitForURL(`${SITE}/${from}`);
     };
     const request = async () => {
         const opened = context.waitForEvent('page');
@@ -209,7 +214,7 @@ describe('pedir un certificado', () => {
         return wallet;
     };
     /** La cartera, en la ventana que abre Chrome: en claro y en oscuro. */
-    const lookWallet = async (wallet: Page, name: string) => {
+    const lookWallet = async (wallet: Page, name: string, jargon: RegExp | null = JARGON) => {
         await wallet.setViewportSize({ width: 360, height: 600 });
         const main = wallet.locator('main');
         assert.ok(
@@ -218,11 +223,18 @@ describe('pedir un certificado', () => {
             ),
             name,
         );
-        assert.doesNotMatch(await wallet.locator('body').innerText(), JARGON);
+        if (jargon) assert.doesNotMatch(await wallet.locator('body').innerText(), jargon);
         for (const colorScheme of SHOTS ? (['light', 'dark'] as const) : []) {
             await wallet.emulateMedia({ colorScheme });
             await wallet.screenshot({ path: join(SHOTS!, `${name}-${colorScheme}.png`) });
         }
+    };
+
+    /** La cartera, al pulsar su icono. */
+    const openWallet = async () => {
+        const home = await context.newPage();
+        await home.goto(`chrome-extension://${new URL(context.serviceWorkers()[0].url()).host}/index.html`);
+        return home;
     };
 
     before(async () => {
@@ -273,15 +285,133 @@ describe('pedir un certificado', () => {
         const keys = (area: string) => worker.evaluate(`chrome.storage.${area}.get(null).then(Object.keys)`);
         const stored = [await keys('local'), await keys('session')];
         assert.deepEqual(stored, [['seed'], []]);
-        const home = await context.newPage();
-        await home.goto(`chrome-extension://${new URL(worker.url()).host}/index.html`);
-        await home.getByText('Tu cartera está lista').waitFor();
-        await lookWallet(home, 'cartera-inicio');
+        const home = await openWallet();
+        await home.getByRole('link', { name: 'Crear mi firma' }).waitFor();
+        await lookWallet(home, 'cartera-inicio', null);
         await home.close();
 
         await env.restartApi();
         await check(csv, ANA);
         await title('Empadronamiento confirmado');
+    });
+
+    const PASSWORD = 'una contraseña larga';
+    type Stored = { certificate: number[]; seed: SealedSeed };
+    const storedSignature = () =>
+        context
+            .serviceWorkers()[0]
+            .evaluate<Stored>('chrome.storage.local.get("signature").then(({ signature }) => signature)');
+    const choosePassword = async (action: string) => {
+        const opened = context.waitForEvent('page');
+        await button(action).click();
+        const wallet = await opened;
+        await wallet.getByRole('heading', { name: 'Elige una contraseña para firmar' }).waitFor();
+        await title('Elige la contraseña en tu cartera');
+        return wallet;
+    };
+    const fillPassword = async (wallet: Page, password: string, repeated = password) => {
+        await wallet.getByLabel('Contraseña').fill(password);
+        await wallet.getByLabel('Repítela').fill(repeated);
+        await wallet.getByRole('button', { name: 'Crear mi firma' }).click();
+    };
+    const statusOf = async ({ certificate }: Stored): Promise<number> => {
+        const client = createPublicClient({ transport: http(`${PUBLIC_URL}/comun/api/public/chain`) });
+        const args = [BigInt(stringToHex(signingEntry(new Uint8Array(certificate))!.documentId))] as const;
+        const contract = { address: DOCUMENT_REGISTRY, abi: documentRegistryAbi } as const;
+        return client.readContract({ ...contract, functionName: 'statusOf', args });
+    };
+    const [UNKNOWN, ACTIVE, REVOKED] = [0, 1, 2];
+    const reaches = async (signature: Stored, status: number) => {
+        for (let i = 0; i < 40; i++) {
+            if ((await statusOf(signature)) === status) return;
+            await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        assert.fail(`the signature does not reach the status ${status}`);
+    };
+
+    step('crea su firma con una contraseña, y su clave solo se guarda cifrada', async () => {
+        await page.goto(`${SITE}/signature`);
+        await look('firma');
+        await identify('Ana García', 'signature');
+        await page.getByRole('heading', { name: 'Ana García López' }).waitFor();
+        await look('firma-identificada');
+        let wallet = await choosePassword('Crear mi firma');
+        await lookWallet(wallet, 'cartera-contrasena', null);
+        await look('firma-esperando');
+        await fillPassword(wallet, 'corta');
+        await wallet.getByText('La contraseña tiene que tener 10 caracteres o más.').waitFor();
+        await fillPassword(wallet, PASSWORD, 'otra contraseña');
+        await wallet.getByText('Las dos contraseñas no son iguales').waitFor();
+        await wallet.getByRole('button', { name: 'Cancelar' }).click();
+        await title('No se ha creado');
+        await look('firma-rechazada');
+        assert.equal(await storedSignature(), undefined);
+
+        await button('Volver a intentarlo').click();
+        wallet = await choosePassword('Crear mi firma');
+        await fillPassword(wallet, PASSWORD);
+        await title('Tu firma está lista');
+        await look('firma-creada');
+
+        const { certificate, seed } = await storedSignature();
+        const info = readPersonCertificate(new Uint8Array(certificate))!;
+        assert.deepEqual(info.subject, { idNumber: ANA, name: 'Ana García López' });
+        const secret = (await openSeed(seed, PASSWORD))!;
+        assert.deepEqual(generateKeyPair(secret).publicKey, info.publicKey);
+        const everything = JSON.stringify(
+            await context
+                .serviceWorkers()[0]
+                .evaluate('Promise.all([chrome.storage.local.get(null), chrome.storage.session.get(null)])'),
+        );
+        for (const text of [PASSWORD, JSON.stringify([...secret]).slice(1, -1)]) assert.ok(!everything.includes(text));
+
+        const home = await openWallet();
+        await home.getByRole('heading', { name: 'Ana García López' }).waitFor();
+        await lookWallet(home, 'cartera-inicio-firma', null);
+        await home.close();
+    });
+
+    step('crear otra anula la anterior, y se anula sin la cartera', async () => {
+        const first = await storedSignature();
+        assert.equal(await statusOf(first), UNKNOWN);
+        await env.restartApi();
+        await reaches(first, ACTIVE);
+
+        await page.goto(`${SITE}/signature`);
+        await identify('Ana García', 'signature');
+        await page.getByText('Activa desde el').waitFor();
+        await look('firma-activa');
+        await fillPassword(await choosePassword('Crear otra'), PASSWORD);
+        await title('Tu firma está lista');
+        const second = await storedSignature();
+        assert.equal(await statusOf(first), REVOKED);
+        await env.restartApi();
+        await reaches(second, ACTIVE);
+
+        // El otro navegador no tiene la cartera.
+        [page, previous] = [previous, page];
+        await page.goto(`${SITE}/signature`);
+        await identify('Omar Benali', 'signature');
+        await title('Te falta la cartera');
+        await page.goto(`${SITE}/signature`);
+        await identify('Ana García', 'signature');
+        await button('Anular mi firma').click();
+        const dialog = page.getByRole('dialog');
+        await look('firma-anular');
+        await dialog.getByRole('button', { name: 'Cancelar' }).click();
+        await button('Anular mi firma').click();
+        await dialog.getByRole('button', { name: 'Anular mi firma' }).click();
+        await title('Has anulado tu firma');
+        await look('firma-anulada');
+        assert.equal(await statusOf(second), REVOKED);
+
+        await page.route('**/issuer/signatures', (route) => route.fulfill({ status: 503, json: {} }));
+        await page.goto(`${SITE}/signature`);
+        await identify('Ana García', 'signature');
+        await title('No se ha podido hacer');
+        await look('firma-sin-respuesta');
+        await page.unroute('**/issuer/signatures');
+        [page, previous] = [previous, page];
     });
 
     step('sin identificarse no se pide nada', async () => {
@@ -625,14 +755,21 @@ describe('comprobar un certificado', () => {
                 assert.ok(!chain.includes(Buffer.from(salt).toString('hex')), `${key} salt`);
             }
         }
+        const signings = await env.query("SELECT encode(root, 'hex') AS root FROM app_comun.signing_certificate");
+        assert.equal(signings.length, 2);
+        for (const { root } of signings) assert.ok(chain.includes(root));
         for (const secret of [ana, omar, ANA, OMAR]) assert.ok(!has(secret));
     });
 
     step('ni el DNI ni el código salen del navegador, ni quedan en el servidor', () => {
-        const all = [...sent, env.log('api'), env.log('web')].join('\n');
+        // A Cl@ve sí: allí se elige quién se es.
+        const ours = sent.filter((request) => !request.startsWith(CLAVE_URL));
+        assert.ok(ours.length > 0 && ours.length < sent.length);
+        const all = [...ours, env.log('api'), env.log('web')].join('\n');
         for (const secret of [ANA, OMAR, ana, omar, formatCsv(ana), '99999999', 'García']) {
             // El # se queda en el navegador: Playwright lo enseña en la dirección de la página, y no se envía.
-            assert.ok(!all.replace(/#\S*/g, '').includes(secret), 'a secret left the browser');
+            const found = all.split('\n').find((line) => line.replace(/#\S*/g, '').includes(secret));
+            assert.equal(found?.slice(0, 80), undefined, 'a secret left the browser');
         }
         assert.deepEqual(errors, []);
     });

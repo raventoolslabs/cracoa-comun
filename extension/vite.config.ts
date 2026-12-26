@@ -17,7 +17,7 @@ const manifest = (publicUrl: string): Plugin => ({
             manifest_version: 3,
             key: KEY,
             name: 'Cartera Común (prueba, sin validez legal)',
-            description: 'Pide y demuestra certificados simulados de Cracoa Común.',
+            description: 'Pide y demuestra certificados simulados de Cracoa Común, y guarda tu firma.',
             version: '0.3.0',
             minimum_chrome_version: '120',
             icons: { 128: 'icon-128.png' },

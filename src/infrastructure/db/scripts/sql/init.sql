@@ -60,3 +60,20 @@ ALTER TABLE app_comun.certificate
 
 CREATE INDEX IF NOT EXISTS idx_certificate_unregistered
     ON app_comun.certificate (organization, document_id) WHERE registered_at IS NULL;
+
+-- Los certificados con los que las personas firman documentos. El X.509 y su clave solo los tiene la cartera; el DNI o NIE
+-- hace falta para anularlos sin ella, y no se escribe en los registros.
+CREATE TABLE IF NOT EXISTS app_comun.signing_certificate (
+    document_id CHAR(30) PRIMARY KEY,
+    organization VARCHAR(40) NOT NULL,
+    id_number CHAR(9) NOT NULL,
+    captured_on INTEGER NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    root BYTEA NOT NULL,
+    registered_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ
+);
+
+-- Una firma por persona.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_signing_certificate_person
+    ON app_comun.signing_certificate (organization, id_number) WHERE revoked_at IS NULL;

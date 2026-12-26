@@ -21,11 +21,12 @@ export const parseCsv = (input: string): string | null => {
 
 export const formatCsv = (csv: string): string => csv.match(/.{4}/g)!.join('-');
 
+/** Un identificador con la forma del ENI, a partir de unos bytes que no se pueden adivinar. */
+export const documentIdFrom = (bytes: Uint8Array): string => toBase32(sha256(bytes).slice(0, DOCUMENT_ID_LENGTH));
+
 /** Los 30 caracteres del identificador ENI: con el CSV se llega al documento, pero no al revés. */
 export const documentIdOf = (csv: string): string =>
-    toBase32(
-        sha256(new Uint8Array([...DOCUMENT_ID_PREFIX, ...new TextEncoder().encode(csv)])).slice(0, DOCUMENT_ID_LENGTH),
-    );
+    documentIdFrom(new Uint8Array([...DOCUMENT_ID_PREFIX, ...new TextEncoder().encode(csv)]));
 
 /** Identificador del documento según la norma técnica del ENI: `ES_<órgano>_<año>_<30 caracteres>`. */
 export const eniIdentifier = (organism: string, year: number, csv: string): string => {

@@ -16,6 +16,11 @@ const SECTIONS = [
         href: '/public/verify',
     },
     {
+        title: 'Mi firma',
+        text: 'Crea una firma con Cl@ve de pruebas para firmar documentos PDF desde tu cartera, o anula la que tienes.',
+        href: '/public/signature',
+    },
+    {
         title: 'Boletín',
         text: 'Los anuncios oficiales simulados, completos y con su código para comprobarlos.',
         href: '/public/bulletin',

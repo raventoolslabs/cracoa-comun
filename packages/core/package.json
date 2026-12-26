@@ -24,6 +24,10 @@
             "types": "./dist/x509.d.ts",
             "default": "./dist/x509.js"
         },
+        "./signing": {
+            "types": "./dist/signing.d.ts",
+            "default": "./dist/signing.js"
+        },
         "./timestamp": {
             "types": "./dist/timestamp.d.ts",
             "default": "./dist/timestamp.js"

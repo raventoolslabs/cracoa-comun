@@ -6,7 +6,7 @@ import type { KeyStore } from '../../ports/key-store.port.js';
 
 const YEARS = 5;
 // El reloj de los nodos puede ir algo por detrás, y el certificado tiene que valer ya en su bloque.
-const BACKDATE_MS = 5 * 60_000;
+export const BACKDATE_MS = 5 * 60_000;
 
 export const bytesOf = (hex: Hex): Uint8Array => new Uint8Array(Buffer.from(hex.slice(2), 'hex'));
 
