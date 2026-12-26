@@ -20,11 +20,21 @@ export interface ClaveOptions {
 }
 
 const PERSON_IDENTIFIER = 'http://eidas.europa.eu/attributes/naturalperson/PersonIdentifier';
+// Clave permanente, ciudadanos de la UE y Cl@ve Móvil: la persona de pruebas solo tiene certificado, y así nadie entra con su
+// identidad de verdad por error.
+const HIDDEN_METHODS = ['GISSIdP', 'EIDASIdP', 'CLVMOVILIdP'];
 const LEVELS = ['http://eidas.europa.eu/LoA/substantial', 'http://eidas.europa.eu/LoA/high'];
 const PROTOCOL = 'urn:oasis:names:tc:SAML:2.0:protocol';
 const ASSERTION = 'urn:oasis:names:tc:SAML:2.0:assertion';
 const EIDAS = 'http://eidas.europa.eu/saml-extensions';
 const SUCCESS = 'urn:oasis:names:tc:SAML:2.0:status:Success';
+
+const requestedAttribute = (name: string, required: boolean) => ({
+    '@FriendlyName': name.split('/').at(-1),
+    '@Name': name,
+    '@NameFormat': 'urn:oasis:names:tc:SAML:2.0:attrname-format:uri',
+    '@isRequired': String(required),
+});
 
 const rootOf = (xml = '') => new DOMParser().parseFromString(xml, 'text/xml').documentElement;
 const childOf = (parent: Element | undefined, namespace: string, name: string) =>
@@ -65,12 +75,12 @@ export class ClaveAdapter implements IdentityProvider {
                     'eidas:SPType': { '@xmlns:eidas': EIDAS, '#text': 'public' },
                     'eidas:RequestedAttributes': {
                         '@xmlns:eidas': EIDAS,
-                        'eidas:RequestedAttribute': {
-                            '@FriendlyName': 'PersonIdentifier',
-                            '@Name': PERSON_IDENTIFIER,
-                            '@NameFormat': 'urn:oasis:names:tc:SAML:2.0:attrname-format:uri',
-                            '@isRequired': 'true',
-                        },
+                        'eidas:RequestedAttribute': [
+                            requestedAttribute(PERSON_IDENTIFIER, true),
+                            ...HIDDEN_METHODS.map((name) =>
+                                requestedAttribute(`http://es.minhafp.clave/${name}`, false),
+                            ),
+                        ],
                     },
                 },
                 idpCert,
