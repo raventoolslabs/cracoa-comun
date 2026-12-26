@@ -7,6 +7,8 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 export const ROOT_CONTEXT = new TextEncoder().encode('cracoa-comun:root:v1');
 /** La inscripción de una entidad certificadora: el registrador firma su certificado completo. */
 export const AUTHORITY_CONTEXT = new TextEncoder().encode('cracoa-comun:authority:v1');
+/** Un documento público: el boletín firma el PDF completo. */
+export const DOCUMENT_CONTEXT = new TextEncoder().encode('cracoa-comun:document:v1');
 
 export interface KeyPair {
     /** 32 bytes: lo único que hay que guardar, las dos claves salen de aquí. */

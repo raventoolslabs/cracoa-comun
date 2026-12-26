@@ -71,6 +71,14 @@ export const ComunIcon = () => (
     </span>
 );
 
+export const ChevronRight = () => (
+    <span className="text-ink-mute">
+        <Svg size={18}>
+            <path d="M9 6l6 6-6 6" />
+        </Svg>
+    </span>
+);
+
 // <dialog> nativo: foco atrapado, Esc y fondo sin código propio.
 export function Modal({
     open,

@@ -13,6 +13,7 @@ export interface Config {
     besuUrl: string;
     keysPath: string;
     adminOrganization: string;
+    publicUrl: string | null;
 }
 
 export const loadConfig = (): Config => {
@@ -28,6 +29,8 @@ export const loadConfig = (): Config => {
         besuUrl: process.env.BESU_RPC_URL || 'http://127.0.0.1:8545',
         keysPath: process.env.KEYS_PATH || 'network/data/keys',
         adminOrganization: required('COMUN_ADMIN_ORGANIZATION'),
+        // Queda escrita para siempre en los anuncios y en la red: sin ella no se publica ninguno.
+        publicUrl: process.env.COMUN_PUBLIC_URL?.trim() || null,
     };
 };
 

@@ -15,6 +15,8 @@ services:
       - PORT=6303
       - BESU_RPC_URL=http://besu-1:8545
       - KEYS_PATH=/keys
+      # Queda escrita en cada anuncio del boletín y en la red.
+      - COMUN_PUBLIC_URL=${COMUN_PUBLIC_URL:?Falta COMUN_PUBLIC_URL (.env.example)}
       - COMUN_ADMIN_ORGANIZATION=${COMUN_ADMIN_ORGANIZATION:?Falta COMUN_ADMIN_ORGANIZATION (.env.example)}
     volumes:
       # Con escritura: aquí se guardan las claves nuevas. Si no existe, que falle y no se cree vacía.
