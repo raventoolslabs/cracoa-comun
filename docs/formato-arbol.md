@@ -52,6 +52,11 @@ Quien verifica comprueba que la clave y el índice de cada dato son los de esta 
 (RFC 9106). El número va en mayúsculas, sin separadores y con sus ceros (`99999999R`, `X0000000T`). La sal son los 16 primeros
 bytes de `SHA-256("cracoa-comun:dni-code:v1:" ‖ CSV)`.
 
+**Acceso**: `SHA-256("cracoa-comun:access:v1:" ‖ código)`, en hexadecimal. Es lo que envía quien comprueba para recibir los
+datos: demuestra que conoce el DNI o NIE y el CSV sin decirlos. Hace falta porque el identificador del documento es público en
+la red. Quien solo tiene el CSV no recibe el código, así que no puede probar números por su cuenta: necesita una petición por
+cada uno, y el servidor corta a quien falla muchas veces.
+
 ## Divulgación
 
 Para mostrar un dato se entregan su clave, su valor, su sal, su índice y su camino; quien verifica recalcula la raíz y

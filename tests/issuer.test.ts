@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, type TestContext } from 'node:test';
 import { documentIdOf } from '@comun/core/csv';
-import { type CertificateKey, dniCode, type Field, rootOf } from '@comun/core/disclosure';
+import { accessOf, type CertificateKey, dniCode, type Field, rootFromDisclosure, rootOf } from '@comun/core/disclosure';
 import { createProof, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
 import { generateKeyPair, type KeyPair, ROOT_CONTEXT, verify } from '@comun/core/pqc';
 import { fingerprintOf, issueCertificate } from '@comun/core/x509';
@@ -44,6 +44,8 @@ const keyOf = ({ publicKey }: KeyPair) => {
 
 const certificates: CertificateRepository = {
     create: async (certificate) => void saved.push(certificate),
+    find: async (organization, documentId) =>
+        saved.find((item) => item.organization === organization && item.documentId === documentId) ?? null,
     unregistered: async (organization, now, limit) =>
         saved
             .filter((item) => item.organization === organization && !item.registeredAt && item.expiresAt > now)
@@ -75,7 +77,7 @@ const keys = {
 } as unknown as KeyStore;
 
 const start = (issuance: IssuanceDeps | null) =>
-    createApp({ issuance, mcpAuth: createMiddleware(async () => {}) } as unknown as AppDeps);
+    createApp({ issuance, certificates, adminOrganization: 'org-1', mcpAuth: createMiddleware(async () => {}) } as unknown as AppDeps);
 
 beforeEach(() => {
     [saved, onChain, batches, chainFails] = [[], new Map(), 0, null];
@@ -370,5 +372,70 @@ describe('registering', () => {
         assert.ok(verify(saved[0].signature, saved[0].root, custody[1].publicKey, ROOT_CONTEXT));
         assert.equal(onChain.size, 1);
         assert.equal(saved[1].registeredAt, null);
+    });
+});
+
+describe('checking a certificate', () => {
+    const disclosure = async (documentId: string, access: unknown, client = '10.0.0.1') => {
+        const response = await app.request(`/api/public/certificates/${documentId}/disclosure`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': client },
+            body: JSON.stringify({ access }),
+        });
+        return { status: response.status, body: await response.json() };
+    };
+    const accessFor = async (idNumber: string, csv: string) => accessOf(await dniCode(idNumber, csv));
+
+    it('gives only the municipality and the code to who knows the CSV and the DNI or NIE', async () => {
+        const { csv } = await issueTo('X0000000T');
+        const { status, body } = await disclosure(documentIdOf(csv), await accessFor('X0000000T', csv));
+        assert.equal(status, 200);
+
+        const [{ root, signature }] = saved;
+        assert.deepEqual(Object.keys(body), ['disclosures', 'signature']);
+        assert.equal(body.signature, Buffer.from(signature).toString('base64'));
+        assert.deepEqual(
+            body.disclosures.map(({ key, value }: { key: string; value: string }) => [key, value]),
+            [
+                ['municipality', 'Madrid'],
+                ['dni_code', await dniCode('X0000000T', csv)],
+            ],
+        );
+        const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'base64'));
+        for (const { salt, path, ...item } of body.disclosures) {
+            assert.deepEqual(rootFromDisclosure({ ...item, salt: bytes(salt), path: path.map(bytes) }), root);
+        }
+        for (const secret of ['Omar', 'Alcal', csv, 'X0000000T']) assert.ok(!JSON.stringify(body).includes(secret));
+    });
+
+    it('answers the same to a wrong DNI and to an unknown document', async () => {
+        const { csv } = await issueTo();
+        const wrong = await disclosure(documentIdOf(csv), await accessFor('00000000T', csv));
+        assert.equal(wrong.status, 404);
+        assert.deepEqual(await disclosure('0'.repeat(30), await accessFor('99999999R', csv)), wrong);
+    });
+
+    it('stops who keeps guessing, and nobody else', async (t) => {
+        const { csv } = await issueTo();
+        const [id, good, bad] = [documentIdOf(csv), await accessFor('99999999R', csv), '0'.repeat(64)];
+        t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+        const attempts = async (access: string, times: number) => {
+            for (let i = 0; i < times; i++) await disclosure(id, access);
+        };
+        await attempts(good, 40);
+        await attempts(bad, 29);
+        assert.equal((await disclosure(id, good)).status, 200);
+        await attempts(bad, 1);
+        assert.equal((await disclosure(id, good)).status, 429);
+        assert.equal((await disclosure(id, good, '10.0.0.2')).status, 200);
+        t.mock.timers.tick(3_600_000);
+        assert.equal((await disclosure(id, good)).status, 200);
+    });
+
+    it('rejects a request without a well-formed access', async () => {
+        const { csv } = await issueTo();
+        for (const access of [undefined, '', 'nope', ['a'], 'A'.repeat(64)]) {
+            assert.equal((await disclosure(documentIdOf(csv), access)).status, 400);
+        }
     });
 });

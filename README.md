@@ -100,7 +100,8 @@ pnpm network:check                                      # bloques, permisos y re
 - `GET /comun/api/registry/status` dice si el servidor tiene las claves de todos los inscritos. Solo la ven los
   administradores de `COMUN_ADMIN_ORGANIZATION`, que son quienes llevan el registro.
 - `POST /comun/api/public/chain` es para el navegador de quien comprueba, sin sesión: hace de nodo JSON-RPC, pero solo
-  admite `eth_call` a los dos contratos. El límite de peticiones por IP es el de Caddy.
+  admite `eth_call` a los dos contratos. No hay límite de peticiones por IP: si el dominio deja
+  de ser solo de Tailscale, hay que ponerlo en Caddy.
 - `network/data/keys` se monta en `comun-api` con el usuario que creó la red. **La copia de seguridad de Cracoa no la
   incluye:** hay que copiarla aparte, porque una clave perdida no se recupera.
 

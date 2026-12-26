@@ -1,10 +1,5 @@
 import { documentIdOf } from '@comun/core/csv';
-import {
-    type AnnouncementFailure,
-    checkAnnouncement,
-    type PrintedAnnouncement,
-    readAnnouncement,
-} from '@comun/core/trust';
+import { checkAnnouncement, type Failure, type PrintedAnnouncement, readAnnouncement } from '@comun/core/trust';
 import { PUBLIC_API, readDocument } from './registry';
 
 export type Verification =
@@ -17,7 +12,7 @@ export type Verification =
           registeredAt: Date;
           printed: PrintedAnnouncement | null;
       }
-    | { status: 'mismatch'; failure: AnnouncementFailure | null }
+    | { status: 'mismatch'; failure: Failure | null }
     | { status: 'revoked' }
     | { status: 'preparing' }
     | { status: 'certificate' }

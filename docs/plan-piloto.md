@@ -57,7 +57,7 @@ Las firmas ML-DSA, los datos divulgados y las pruebas STARK se verifican fuera d
 2. El organismo protege cada dato por separado con un hash y un valor secreto propio, y los resume en la raíz de un árbol de Merkle. Uno de los datos es un código calculado con el DNI o NIE y el CSV mediante Argon2.
 3. El organismo firma la raíz con ML-DSA-65, registra el NFT en Besu y entrega el PDF con CSV y QR.
 4. Ana comparte el CSV o enseña el QR. El QR contiene el CSV, nunca el DNI.
-5. Quien verifica introduce el DNI o NIE. Su navegador recibe solo el municipio, el código del DNI y sus caminos en el árbol; comprueba la raíz, la firma del organismo y el estado en Besu.
+5. Quien verifica introduce el DNI o NIE. Su navegador demuestra al organismo que conoce los dos, sin enviarlos, y recibe solo el municipio, el código del DNI y sus caminos en el árbol; comprueba la raíz, la firma del organismo y el estado en Besu.
 
 El verificador muestra uno de cinco resultados:
 
@@ -90,7 +90,7 @@ En el modo principal, quien verifica comprueba aparte que la persona que tiene d
 | Público | Oculto |
 | --- | --- |
 | Municipio: Madrid | Nombre, dirección y convivientes; el DNI, para quien no lo conoce |
-| Raíz del árbol, registrada en el NFT, y firma del organismo | PDF, datos no divulgados y sus valores secretos; el código del DNI, salvo para quien tiene el CSV |
+| Raíz del árbol, registrada en el NFT, y firma del organismo | PDF, datos no divulgados y sus valores secretos; el código del DNI, salvo para quien tiene el CSV y el DNI |
 | Emisor, estado y fecha | Valor del CSV, salvo para quien lo recibe |
 
 ### NFT institucional con metadatos ENI
@@ -276,7 +276,7 @@ El mayor riesgo es legal: la [Ley 39/2015](https://www.boe.es/buscar/act.php?id=
 | Cl@ve de pruebas exige alta, o su kit no admite nuestra URL | La primera entrega no lo necesita; el organismo solicita el alta para la fase 5 |
 | La prueba STARK no cumple los límites | La demostración no depende de ella; las condiciones habituales se firman de antemano |
 | Otra persona copia el CSV y lo presenta como suyo | El DNI debe coincidir y quien verifica comprueba la identidad; en el modo anónimo, la wallet firma un reto |
-| Quien tiene el CSV prueba todos los DNI hasta acertar | CSV largo y aleatorio, y Argon2 para encarecerlo; no lo impide del todo |
+| Quien tiene el CSV prueba todos los DNI hasta acertar | El servidor solo da el código del DNI a quien ya acierta, y corta a quien falla muchas veces; Argon2 encarece cada intento |
 | Los metadatos públicos señalan a alguien en un municipio pequeño | Tipo documental genérico, solo el día y registro por lotes |
 | Un QR falso lleva a una web que siempre dice «válido» | Dirección escrita en el PDF; quien verifica a menudo entra por su cuenta |
 | La etapa 1 sigue usando ECDSA internamente | Aceptado en el laboratorio; la fase 7 lo sustituye por ML-DSA |

@@ -1,6 +1,7 @@
 import { hexToBytes } from '@noble/hashes/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, verify } from './pqc.js';
+import { DISCLOSED_KEYS, type Disclosure, rootFromDisclosure } from './disclosure.js';
+import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, ROOT_CONTEXT, verify } from './pqc.js';
 import { type CertificateInfo, isIssuedBy, readCertificate } from './x509.js';
 
 // Las comprobaciones que hace quien verifica, con lo que da la red. El contrato solo controla quién escribe: que las firmas
@@ -65,6 +66,9 @@ export const trustedOrganismKey = (
     return info && issuer && isIssuedBy(bytes(key.certificate), issuer.certificate) ? info.publicKey : null;
 };
 
+/** Qué falla: el documento no es el registrado, no lo firmó su organismo o nadie responde de esa clave. */
+export type Failure = 'content' | 'issuer' | 'signature';
+
 export interface AnnouncementEvidence {
     csv: string;
     pdf: Uint8Array;
@@ -76,10 +80,7 @@ export interface AnnouncementEvidence {
     registrar: KeyOwner;
 }
 
-/** Qué falla: el documento no es el registrado, no lo firmó su organismo o nadie responde de esa clave. */
-export type AnnouncementFailure = 'content' | 'issuer' | 'signature';
-
-export const checkAnnouncement = (evidence: AnnouncementEvidence): AnnouncementFailure | null => {
+export const checkAnnouncement = (evidence: AnnouncementEvidence): Failure | null => {
     const { csv, pdf, signature, document, organism, authority, registrar } = evidence;
     const hash = bytes(document.contentHash);
     if (document.csv !== csv || !sha256(pdf).every((byte, i) => byte === hash[i])) return 'content';
@@ -87,6 +88,32 @@ export const checkAnnouncement = (evidence: AnnouncementEvidence): AnnouncementF
     const publicKey = trustedOrganismKey(organism, authority, registrar, document.registeredAt);
     if (!publicKey) return 'issuer';
     return signature && verify(signature, pdf, publicKey, DOCUMENT_CONTEXT) ? null : 'signature';
+};
+
+export interface CertificateEvidence {
+    /** El del DNI o NIE con el CSV, calculado por quien comprueba. */
+    dniCode: string;
+    disclosures: readonly Disclosure[];
+    /** La del organismo sobre la raíz. */
+    signature: Uint8Array;
+    /** Lo que dice DocumentRegistry. */
+    document: { contentHash: Hex; registeredAt: bigint };
+    organism: KeyOwner;
+    authority: KeyOwner;
+    registrar: KeyOwner;
+}
+
+/** Los datos son del certificado registrado, el DNI o NIE es el suyo y lo firmó un organismo de confianza. */
+export const checkCertificate = (evidence: CertificateEvidence): Failure | null => {
+    const { dniCode, disclosures, signature, document, organism, authority, registrar } = evidence;
+    const root = bytes(document.contentHash);
+    const complete = DISCLOSED_KEYS.every((name, i) => disclosures[i]?.key === name);
+    const proven = disclosures.every((item) => rootFromDisclosure(item)?.every((byte, i) => byte === root[i]));
+    if (!complete || !proven || disclosures.find(({ key }) => key === 'dni_code')?.value !== dniCode) return 'content';
+
+    const publicKey = trustedOrganismKey(organism, authority, registrar, document.registeredAt);
+    if (!publicKey) return 'issuer';
+    return verify(signature, root, publicKey, ROOT_CONTEXT) ? null : 'signature';
 };
 
 // --- El contenido de un anuncio, dentro de su PDF ---
