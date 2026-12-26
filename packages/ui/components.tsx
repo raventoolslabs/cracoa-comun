@@ -97,18 +97,21 @@ export const Icon = ({ name, size = 18 }: { name: keyof typeof ICONS; size?: num
     </Svg>
 );
 
-const CONTROL =
-    'h-10 w-full rounded-[10px] border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-mute focus:border-brand focus:outline-none';
+const INPUT =
+    'w-full rounded-[10px] border border-line bg-canvas px-3 text-ink placeholder:text-ink-mute focus:border-brand focus:outline-none aria-invalid:border-danger';
+const CONTROL = `h-10 text-sm ${INPUT}`;
 
-/** Un campo de formulario con su etiqueta. Con options, un desplegable. */
+/** Un campo de formulario con su etiqueta. Con options, un desplegable; con code, para copiar un código a mano. */
 export function Field({
     label,
     hint,
     options,
+    code,
     ...props
 }: {
     label: string;
     hint?: string;
+    code?: boolean;
     options?: readonly { value: string; label: string }[];
 } & React.InputHTMLAttributes<HTMLInputElement>) {
     const id = useId();
@@ -131,7 +134,8 @@ export function Field({
                 <input
                     id={id}
                     aria-describedby={described}
-                    className={`${CONTROL} file:mr-3 file:h-full file:border-0 file:bg-transparent file:p-0 file:text-sm file:font-medium file:text-brand`}
+                    {...(code && { autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false })}
+                    className={`${code ? `h-12 font-mono text-base ${INPUT}` : CONTROL} file:mr-3 file:h-full file:border-0 file:bg-transparent file:p-0 file:text-sm file:font-medium file:text-brand`}
                     {...props}
                 />
             )}

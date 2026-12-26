@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { generateCsv } from '../src/csv.js';
+import { createFields, disclose, DISCLOSED_KEYS, rootOf } from '../src/disclosure.js';
 import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, generateKeyPair, ROOT_CONTEXT, sign } from '../src/pqc.js';
 import {
     type AnnouncementEvidence,
     announcementXmp,
+    type CertificateEvidence,
     checkAnnouncement,
+    checkCertificate,
     type PrintedAnnouncement,
     readAnnouncement,
     type RegisteredKey,
@@ -109,6 +112,70 @@ describe('checkAnnouncement', () => {
     it('does not break with unreadable certificates', () => {
         const broken = { ...evidence.organism, keys: [key(new Uint8Array([1, 2, 3]))] };
         assert.equal(trustedOrganismKey(broken, evidence.authority, evidence.registrar, START), null);
+    });
+});
+
+describe('checkCertificate', () => {
+    const create = (over = {}) =>
+        createFields({
+            name: 'Ana',
+            dni_code: 'aa',
+            municipality: 'Madrid',
+            address: 'Calle Mayor 1',
+            registered_since: '20210315',
+            household: '2',
+            holder_key: 'bb',
+            issued_on: '20270115',
+            ...over,
+        });
+    const fields = create();
+    const good: CertificateEvidence = {
+        ...evidence,
+        dniCode: 'aa',
+        disclosures: disclose(fields, DISCLOSED_KEYS),
+        signature: sign(rootOf(fields), bulletin.secretKey, { context: ROOT_CONTEXT }),
+        document: { contentHash: hex(rootOf(fields)), registeredAt: START + 100n },
+    };
+    const check = (over: Partial<CertificateEvidence>) => checkCertificate({ ...good, ...over });
+
+    it('accepts the disclosed data of a registered certificate', () => assert.equal(check({}), null));
+
+    it('rejects the DNI or NIE of someone else', () => assert.equal(check({ dniCode: 'ab' }), 'content'));
+
+    it('rejects altered, missing or foreign data', () => {
+        const [municipality, code] = good.disclosures;
+        const other = disclose(create({ municipality: 'Barcelona' }), DISCLOSED_KEYS);
+        const [name] = disclose(fields, ['name']);
+        for (const disclosures of [
+            [{ ...municipality, value: 'Barcelona' }, code],
+            [{ ...municipality, salt: code.salt }, code],
+            [{ ...municipality, index: 0 }, code],
+            [{ ...municipality, path: municipality.path.slice(1) }, code],
+            // Un dato bueno que se hace pasar por otro.
+            [{ ...name, key: 'municipality' }, code],
+            [other[0], code],
+            other,
+            [municipality],
+            [name, code],
+            [],
+        ]) {
+            assert.equal(check({ disclosures }), 'content');
+        }
+    });
+
+    it('rejects the data of another document', () => {
+        const document = { ...good.document, contentHash: hex(rootOf(create())) };
+        assert.equal(check({ document }), 'content');
+    });
+
+    it('rejects a signature from someone else, for another use or with a closed key', () => {
+        const signed = (by: Holder, context: Uint8Array) => sign(rootOf(fields), by.secretKey, { context });
+        for (const signature of [signed(stranger, ROOT_CONTEXT), signed(bulletin, DOCUMENT_CONTEXT), new Uint8Array()]) {
+            assert.equal(check({ signature }), 'signature');
+        }
+        const [first] = evidence.organism.keys;
+        const organism = { ...evidence.organism, keys: [{ ...first, validUntil: START + 100n }] };
+        assert.equal(check({ organism }), 'issuer');
     });
 });
 

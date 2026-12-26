@@ -15,6 +15,9 @@ interface CertificateRow {
     registered_at: Date | null;
 }
 
+const COLUMNS =
+    'document_id, organization, organism, captured_on, expires_at, fields, root, signature, registered_at';
+
 const toCertificate = (row: CertificateRow): Certificate => ({
     documentId: row.document_id,
     organization: row.organization,
@@ -52,9 +55,17 @@ export class PgCertificateRepository implements CertificateRepository {
         );
     }
 
+    async find(organization: string, documentId: string): Promise<Certificate | null> {
+        const { rows } = await this.pool.query<CertificateRow>(
+            `SELECT ${COLUMNS} FROM app_comun.certificate WHERE organization = $1 AND document_id = $2`,
+            [organization, documentId],
+        );
+        return rows.length > 0 ? toCertificate(rows[0]) : null;
+    }
+
     async unregistered(organization: string, now: Date, limit: number): Promise<Certificate[]> {
         const { rows } = await this.pool.query<CertificateRow>(
-            `SELECT document_id, organization, organism, captured_on, expires_at, fields, root, signature, registered_at
+            `SELECT ${COLUMNS}
                FROM app_comun.certificate
               WHERE organization = $1 AND registered_at IS NULL AND expires_at > $2
               ORDER BY document_id LIMIT $3`,

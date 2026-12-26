@@ -6,6 +6,7 @@ import { issuerRoutes } from './routes/issuer.routes.js';
 import { registryRoutes } from './routes/registry.routes.js';
 import { handleMcp } from '../mcp/mcp-server.js';
 import { AnnouncementRepository } from '../../app/ports/announcement.repository.js';
+import { CertificateRepository } from '../../app/ports/certificate.repository.js';
 import { Chain } from '../../app/ports/chain.port.js';
 import { KeyStore } from '../../app/ports/key-store.port.js';
 import { ProposalRepository } from '../../app/ports/proposal.repository.js';
@@ -14,6 +15,7 @@ import { ChainUnavailableError, IssuanceError, RegistryRejection, ValidationErro
 
 export interface AppDeps {
     announcements: AnnouncementRepository;
+    certificates: CertificateRepository;
     chain: Chain;
     keys: KeyStore;
     proposals: ProposalRepository;
