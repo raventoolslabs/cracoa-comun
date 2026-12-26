@@ -14,3 +14,4 @@ network/.env
 contracts/out
 contracts/cache
 /*.pem
+web/public/public

@@ -37,6 +37,9 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
+      args:
+        # La cartera que se descarga solo funciona en ese dominio.
+        - COMUN_PUBLIC_URL=${COMUN_PUBLIC_URL:?Falta COMUN_PUBLIC_URL (.env.example)}
       secrets: [node_auth_token]
     container_name: comun-web
     environment:

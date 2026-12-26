@@ -8,7 +8,7 @@
         "dev": "pnpm build:core && concurrently --kill-others --prefix none \"pnpm dev:api\" \"pnpm --filter web dev\"",
         "dev:api": "tsx watch --env-file-if-exists=.env src/index.ts",
         "build:core": "pnpm --filter @comun/core build",
-        "build": "pnpm build:core && tsc -p tsconfig.build.json && cp -r src/infrastructure/db/scripts dist/infrastructure/db/ && pnpm --filter web build && pnpm --filter extension build",
+        "build": "pnpm build:core && tsc -p tsconfig.build.json && cp -r src/infrastructure/db/scripts dist/infrastructure/db/ && pnpm --filter extension build && pnpm --filter web build",
         "start": "node dist/index.js",
         "lint": "eslint src tests packages/core network extension contracts/abi.ts",
         "typecheck": "tsc --noEmit",

@@ -2,6 +2,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
+// Pública. Fija el identificador de la extensión: sin ella sale de la ruta de la carpeta, y al moverla Chrome la tomaría por
+// otra y se perderían los certificados.
+// prettier-ignore
+const KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA21/S9IQGjok/NwfKjwwY+z8bfAOkJUpkWeNdpHz5DdsC10NdfbAD9CrdbGpkQFv1N1O4xX6+re8JiM2HI3XU6O6nzydXHWujQ/hgRZvzHUnBCHZ59GOGaDKEZAk0E5vHcNBXnXszEG/eyxLsR8+OyYQ88Io7mao+0RPx/0rZG6vv6gF/mJdQOTq2+3GpqOJpLpRzrEEdSjEjFXDK9HST6+VgpB/c1OLltVIL+LSov7bgIzbgb+jfp5L4iueq0fAWVPmbByOFJFcP0NhR5ca2Zdp69XPtqj6RRgPBKcPzol4wgKtwTw6+cU0p76u8XIUprx31ZHenG3cxB9apTcidEQIDAQAB';
+
 // El dominio público queda fijo al compilar: la cartera no actúa en ningún otro, tampoco en el de Cracoa.
 const manifest = (publicUrl: string): Plugin => ({
     name: 'manifest',
@@ -10,6 +15,7 @@ const manifest = (publicUrl: string): Plugin => ({
         const matches = [`${protocol}//${hostname}/*`];
         const contents = {
             manifest_version: 3,
+            key: KEY,
             name: 'Cartera Común (prueba, sin validez legal)',
             description: 'Guarda y comparte certificados simulados de Cracoa Común.',
             version: '0.1.0',

@@ -1,19 +1,15 @@
 'use client';
 
-import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Button } from '@comun/ui/components';
-import { listResidents, type Receipt, requestCertificate, type Resident } from '../../../lib/wallet';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Button, ButtonLink } from '@comun/ui/components';
+import { listResidents, type Receipt, requestCertificate, type Resident, useWallet } from '../../../lib/wallet';
 import { Outcome, type OutcomeProps } from '../outcome';
 
 type State = 'form' | 'waiting' | Receipt;
 
-// La cartera se anuncia antes de que cargue la página, y ya no cambia.
-const subscribe = () => () => {};
-const hasWallet = () => window.comun !== undefined;
-
 export function CertificateRequest() {
-    // En el servidor no se sabe: se supone que está para no enseñar un aviso que desaparece.
-    const wallet = useSyncExternalStore(subscribe, hasWallet, () => true);
+    // Se supone que está para no enseñar un aviso que desaparece.
+    const wallet = useWallet(true);
     const [residents, setResidents] = useState<Resident[] | null>(null);
     const [state, setState] = useState<State>('form');
     // Lo que conteste una petición cancelada ya no cuenta.
@@ -44,8 +40,15 @@ export function CertificateRequest() {
                 tone="warning"
                 icon="wallet"
                 title="Te falta la cartera"
-                text="El certificado se guarda en una extensión de tu navegador. Instálala y vuelve a cargar esta página."
-                action={<Button onClick={() => window.location.reload()}>Volver a comprobar</Button>}
+                text="El certificado se guarda en una extensión de tu navegador. Instálala y vuelve a esta página."
+                action={
+                    <>
+                        <ButtonLink variant="primary" href="/comun/public/wallet">
+                            Instalar la cartera
+                        </ButtonLink>
+                        <Button onClick={() => window.location.reload()}>Volver a comprobar</Button>
+                    </>
+                }
             />
         );
     }
