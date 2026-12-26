@@ -13,6 +13,7 @@ import { FileKeyStore } from '../infrastructure/keys/file-key-store.js';
 import { MemoryOneTimeStore } from '../infrastructure/memory/one-time-store.js';
 import { PdfAnnouncementPrinter } from '../infrastructure/pdf/announcement.printer.js';
 import { PdfCertificatePrinter } from '../infrastructure/pdf/certificate.printer.js';
+import { ProcessResidenceProver } from '../infrastructure/prover/process-residence-prover.js';
 import { FictionalResidents } from '../infrastructure/residents/fictional-residents.js';
 
 // El único sitio donde se juntan las implementaciones de verdad.
@@ -26,6 +27,7 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
     return {
         announcements: new PgAnnouncementRepository(pool),
         certificates,
+        prover: config.proverPath ? new ProcessResidenceProver(config.proverPath) : null,
         chain,
         keys,
         proposals: new PgProposalRepository(pool),

@@ -1,7 +1,7 @@
 # Fase 0 (COMUN-1): «empadronada desde antes de esta fecha» con una prueba STARK nativa de RISC Zero.
 [workspace]
 resolver = "2"
-members = ["tree", "host", "methods"]
+members = ["tree", "host", "methods", "prover"]
 # Se compila para wasm32: fuera, para que no unifique features con el host.
 exclude = ["verify-wasm"]
 

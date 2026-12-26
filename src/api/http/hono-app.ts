@@ -10,12 +10,21 @@ import { CertificateRepository } from '../../app/ports/certificate.repository.js
 import { Chain } from '../../app/ports/chain.port.js';
 import { KeyStore } from '../../app/ports/key-store.port.js';
 import { ProposalRepository } from '../../app/ports/proposal.repository.js';
+import { ResidenceProver } from '../../app/ports/residence-prover.port.js';
 import type { IssuanceDeps } from '../../app/use-cases/issuance/issuer.js';
-import { ChainUnavailableError, IssuanceError, RegistryRejection, ValidationError } from '../../domain/errors.js';
+import {
+    ChainUnavailableError,
+    IssuanceError,
+    ProverUnavailableError,
+    RegistryRejection,
+    ValidationError,
+} from '../../domain/errors.js';
 
 export interface AppDeps {
     announcements: AnnouncementRepository;
     certificates: CertificateRepository;
+    // null, si no está el ejecutable: no se comprueban los 3 años en el padrón.
+    prover: ResidenceProver | null;
     chain: Chain;
     keys: KeyStore;
     proposals: ProposalRepository;
@@ -50,6 +59,9 @@ export const createApp = (deps: AppDeps) =>
             if (error instanceof ChainUnavailableError) {
                 console.error(error.message);
                 return c.json({ error: 'La red del registro no responde.', code: 'CHAIN_UNAVAILABLE' }, 503);
+            }
+            if (error instanceof ProverUnavailableError) {
+                return c.json({ error: error.message, code: 'PROVER_UNAVAILABLE' }, 503);
             }
             // Los de Hono (cuerpo demasiado grande…) ya traen su respuesta.
             if (error instanceof HTTPException) return error.getResponse();

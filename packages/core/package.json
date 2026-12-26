@@ -31,6 +31,10 @@
         "./issuance": {
             "types": "./dist/issuance.d.ts",
             "default": "./dist/issuance.js"
+        },
+        "./residence": {
+            "types": "./dist/residence.d.ts",
+            "default": "./dist/residence.js"
         }
     },
     "files": [

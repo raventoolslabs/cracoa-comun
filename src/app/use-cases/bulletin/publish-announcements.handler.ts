@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { generateCsv } from '@comun/core/csv';
 import { DOCUMENT_CONTEXT, sign } from '@comun/core/pqc';
+import { dayOf } from '@comun/core/residence';
 import { fingerprintOf } from '@comun/core/x509';
 import {
     type Announcement,
     type AnnouncementContent,
     changeContent,
-    dayOf,
     genesisContent,
     newAnnouncement,
 } from '../../../domain/entities/announcement.js';

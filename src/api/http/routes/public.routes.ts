@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { AppDeps } from '../hono-app.js';
@@ -6,6 +6,7 @@ import { attemptLimit } from '../middlewares/attempt-limit.middleware.js';
 import { AnnouncementSummary } from '../../../app/ports/announcement.repository.js';
 import { ReadContractHandler } from '../../../app/use-cases/registry/read-contract.handler.js';
 import { DiscloseCertificateHandler } from '../../../app/use-cases/verification/disclose-certificate.handler.js';
+import { ProveResidenceHandler } from '../../../app/use-cases/verification/prove-residence.handler.js';
 import { isoDay, numberOf } from '../../../domain/entities/announcement.js';
 import { ValidationError } from '../../../domain/errors.js';
 
@@ -17,6 +18,13 @@ const ethCall = z.object({
 });
 
 const accessBody = z.object({ access: z.string().regex(/^[0-9a-f]{64}$/) });
+
+const accessIn = async (c: Context): Promise<string> => {
+    const body = accessBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) throw new ValidationError('The access is missing');
+    return body.data.access;
+};
+const NOT_FOUND = { error: 'Certificate not found', code: 'NOT_FOUND' };
 
 const summaryOf = (announcement: AnnouncementSummary) => ({
     documentId: announcement.documentId,
@@ -30,9 +38,10 @@ const summaryOf = (announcement: AnnouncementSummary) => ({
 const base64 = (bytes: Uint8Array | null) => bytes && Buffer.from(bytes).toString('base64');
 
 /** Sin sesión. */
-export const publicRoutes = ({ chain, announcements, certificates, adminOrganization }: AppDeps) => {
+export const publicRoutes = ({ chain, announcements, certificates, prover, adminOrganization }: AppDeps) => {
     const read = new ReadContractHandler(chain);
     const disclose = new DiscloseCertificateHandler(certificates, adminOrganization);
+    const residence = new ProveResidenceHandler(certificates, adminOrganization, prover);
     const attempts = attemptLimit();
 
     return (
@@ -61,11 +70,8 @@ export const publicRoutes = ({ chain, announcements, certificates, adminOrganiza
             // En el cuerpo y no en la ruta: así el acceso no queda en los registros de nadie.
             .post('/certificates/:documentId/disclosure', attempts, bodyLimit({ maxSize: 1024 }), async (c) => {
                 c.header('Cache-Control', 'no-store');
-                const body = accessBody.safeParse(await c.req.json().catch(() => null));
-                if (!body.success) throw new ValidationError('The access is missing');
-
-                const found = await disclose.execute(c.req.param('documentId'), body.data.access);
-                if (!found) return c.json({ error: 'Certificate not found', code: 'NOT_FOUND' }, 404);
+                const found = await disclose.execute(c.req.param('documentId'), await accessIn(c));
+                if (!found) return c.json(NOT_FOUND, 404);
                 return c.json({
                     disclosures: found.disclosures.map(({ salt, path, ...item }) => ({
                         ...item,
@@ -74,6 +80,15 @@ export const publicRoutes = ({ chain, announcements, certificates, adminOrganiza
                     })),
                     signature: base64(found.signature),
                 });
+            })
+            // La prueba; 202, si aún se está generando; 204, si no lleva más de 3 años.
+            .post('/certificates/:documentId/residence', attempts, bodyLimit({ maxSize: 1024 }), async (c) => {
+                c.header('Cache-Control', 'no-store');
+                const proof = await residence.execute(c.req.param('documentId'), await accessIn(c));
+                if (!proof) return c.json(NOT_FOUND, 404);
+                if (proof === 'preparing') return c.body(null, 202);
+                if (proof === 'unproven') return c.body(null, 204);
+                return c.body(new Uint8Array(proof), 200, { 'Content-Type': 'application/octet-stream' });
             })
             // JSON-RPC reducido: el navegador que comprueba usa viem como si hablara con un nodo.
             .post('/chain', bodyLimit({ maxSize: 4096 }), async (c) => {

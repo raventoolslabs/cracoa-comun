@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, it } from 'node:test';
 import { documentIdOf, parseCsv } from '@comun/core/csv';
 import { DOCUMENT_CONTEXT, generateKeyPair, type KeyPair, verify } from '@comun/core/pqc';
+import { dayOf } from '@comun/core/residence';
 import { readAnnouncement } from '@comun/core/trust';
 import { fingerprintOf } from '@comun/core/x509';
 import { createMiddleware } from 'hono/factory';
@@ -11,7 +12,7 @@ import type { AnnouncementRepository } from '../src/app/ports/announcement.repos
 import type { Chain } from '../src/app/ports/chain.port.js';
 import type { KeyStore } from '../src/app/ports/key-store.port.js';
 import { PublishAnnouncementsHandler } from '../src/app/use-cases/bulletin/publish-announcements.handler.js';
-import { type Announcement, type AuthorityChange, changeContent, dayOf } from '../src/domain/entities/announcement.js';
+import { type Announcement, type AuthorityChange, changeContent } from '../src/domain/entities/announcement.js';
 import { PdfAnnouncementPrinter } from '../src/infrastructure/pdf/announcement.printer.js';
 
 const PUBLIC_URL = 'https://comun.example.org';
