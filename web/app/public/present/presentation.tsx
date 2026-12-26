@@ -3,10 +3,9 @@
 import { type FormEvent, type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
 import { parseCsv } from '@comun/core/csv';
 import type { Presented } from '@comun/core/issuance';
-import { Alert, Button, ButtonLink, Field } from '@comun/ui/components';
+import { Alert, Button, ButtonLink, Field, Outcome, type OutcomeProps } from '@comun/ui/components';
 import { prepare, sendProof } from '../../../lib/presentation';
 import { useWallet } from '../../../lib/wallet';
-import { Outcome, type OutcomeProps } from '../outcome';
 import { WalletNeeded } from '../wallet-needed';
 
 type State = 'form' | 'checking' | 'waiting' | 'sent' | 'rejected' | 'foreign' | 'expired' | 'unavailable';

@@ -26,5 +26,7 @@ export const storedSignature = async (): Promise<StoredSignature | null> =>
 /** Sustituye a la anterior, que ya está anulada. */
 export const saveSignature = (signature: StoredSignature): Promise<void> => local.set({ signature });
 
+export const forgetSignature = (): Promise<void> => local.remove('signature');
+
 export const pendingRequest = async (): Promise<Pending | null> =>
     (await session.get<{ pending?: Pending }>('pending')).pending ?? null;

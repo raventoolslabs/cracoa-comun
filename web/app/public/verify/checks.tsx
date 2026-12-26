@@ -46,9 +46,9 @@ export function Checks({
 export const Facts = ({ data }: { data: string[][] }) => (
     <dl className="mt-5 grid gap-px overflow-hidden rounded-[14px] border border-line bg-line-soft sm:mt-7 sm:grid-cols-2">
         {data.map(([label, value]) => (
-            <div key={label} className="bg-canvas px-[18px] py-3.5">
+            <div key={label} className="min-w-0 bg-canvas px-[18px] py-3.5">
                 <dt className="text-[13px] text-ink-mute">{label}</dt>
-                <dd className="mt-0.5 font-semibold">{value}</dd>
+                <dd className="mt-0.5 font-semibold break-words">{value}</dd>
             </div>
         ))}
     </dl>

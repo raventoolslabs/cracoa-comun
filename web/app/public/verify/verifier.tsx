@@ -1,14 +1,15 @@
 'use client';
 
-import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { parseCsv } from '@comun/core/csv';
-import { Alert, Badge, Button, ButtonLink, Field, Heading } from '@comun/ui/components';
+import { isPdf } from '@comun/core/pdf-signature';
+import { Alert, Badge, Button, ButtonLink, Field, Heading, Outcome } from '@comun/ui/components';
 import { day, shortName } from '../../../lib/format';
 import { type Verification, verifyAnnouncement } from '../../../lib/verify-announcement';
-import { Outcome } from '../outcome';
 import { CertificateCheck } from './certificate';
 import { Checks } from './checks';
 import { Paper } from './paper';
+import { PdfCheck } from './pdf';
 import { LinkCheck } from './presentation';
 
 const onHashChange = (listener: () => void) => {
@@ -25,14 +26,26 @@ export function Verifier() {
     );
     const csv = parseCsv(hash);
     const [asking, setAsking] = useState(false);
+    const [file, setFile] = useState<File | null>(null);
 
     if (csv) return <Result key={csv} csv={csv} />;
     if (asking) return <LinkCheck onClose={() => setAsking(false)} />;
-    return <CodeForm initial={hash} onAsk={() => setAsking(true)} />;
+    if (file) return <PdfCheck file={file} onClose={() => setFile(null)} />;
+    return <CodeForm initial={hash} onAsk={() => setAsking(true)} onFile={setFile} />;
 }
 
-function CodeForm({ initial, onAsk }: { initial: string; onAsk: () => void }) {
+function CodeForm({ initial, onAsk, onFile }: { initial: string; onAsk: () => void; onFile: (file: File) => void }) {
     const [error, setError] = useState(Boolean(initial));
+    const [notPdf, setNotPdf] = useState(false);
+    const input = useRef<HTMLInputElement>(null);
+
+    const pick = async (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        if (isPdf(new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) return onFile(file);
+        setNotPdf(true);
+    };
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -70,16 +83,27 @@ function CodeForm({ initial, onAsk }: { initial: string; onAsk: () => void }) {
             </form>
 
             <div className="mt-9 max-w-[620px] border-t border-line-soft pt-5 sm:mt-12">
-                <h2 className="font-semibold tracking-tight">Otra forma de comprobar</h2>
-                <section className="mt-3.5 rounded-[14px] border border-line bg-surface p-[18px]">
-                    <h3 className="font-semibold tracking-tight">Un certificado, sin ver el DNI</h3>
-                    <p className="mt-1.5 mb-4 text-sm leading-relaxed text-ink-mute">
-                        La persona lo demuestra con su cartera. No sabrás quién es.
-                    </p>
-                    <Button onClick={onAsk} className="h-11 w-full sm:w-auto">
-                        Crear enlace
-                    </Button>
-                </section>
+                <h2 className="mb-3.5 font-semibold tracking-tight">Otras formas de comprobar</h2>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                    <Way
+                        title="Un PDF firmado"
+                        text="Mira quién lo firmó, cuándo y si ha cambiado. El archivo no sale de este navegador."
+                        action="Elegir PDF"
+                        onClick={() => input.current?.click()}
+                    />
+                    <Way
+                        title="Un certificado, sin ver el DNI"
+                        text="La persona lo demuestra con su cartera. No sabrás quién es."
+                        action="Crear enlace"
+                        onClick={onAsk}
+                    />
+                </div>
+                <input ref={input} type="file" accept="application/pdf" className="hidden" onChange={pick} />
+                {notPdf && (
+                    <div className="mt-3.5">
+                        <Alert>Ese archivo no es un PDF, o está dañado.</Alert>
+                    </div>
+                )}
             </div>
 
             <div className="mt-9 max-w-[620px] border-t border-line-soft pt-5 sm:mt-12">
@@ -92,6 +116,18 @@ function CodeForm({ initial, onAsk }: { initial: string; onAsk: () => void }) {
         </>
     );
 }
+
+const Way = (props: { title: string; text: string; action: string; onClick: () => void }) => (
+    <section className="flex flex-col rounded-[14px] border border-line bg-surface p-[18px]">
+        <h3 className="font-semibold tracking-tight">{props.title}</h3>
+        <p className="mt-1.5 mb-4 flex-1 text-sm leading-relaxed text-ink-mute">{props.text}</p>
+        <div>
+            <Button onClick={props.onClick} className="h-11 w-full sm:w-auto">
+                {props.action}
+            </Button>
+        </div>
+    </section>
+);
 
 const another = () => {
     window.location.hash = '';

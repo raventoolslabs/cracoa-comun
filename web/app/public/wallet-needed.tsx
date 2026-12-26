@@ -1,6 +1,5 @@
-import { Button, ButtonLink } from '@comun/ui/components';
+import { Button, ButtonLink, Outcome } from '@comun/ui/components';
 import type { Wallet } from '../../lib/wallet';
-import { Outcome } from './outcome';
 
 /** Lo que se ve donde hace falta la cartera, si no está o es anterior. */
 export const WalletNeeded = ({ wallet }: { wallet: Exclude<Wallet, 'ready'> }) =>

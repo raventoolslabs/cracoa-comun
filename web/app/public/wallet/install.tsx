@@ -1,9 +1,8 @@
 'use client';
 
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
-import { Button, ButtonLink, Icon } from '@comun/ui/components';
+import { Button, ButtonLink, Icon, Outcome } from '@comun/ui/components';
 import { useWallet } from '../../../lib/wallet';
-import { Outcome } from '../outcome';
 
 // Lo crea extension/zip.ts.
 const FILE = '/comun/public/cartera-comun.zip';

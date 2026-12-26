@@ -24,6 +24,10 @@
             "types": "./dist/x509.d.ts",
             "default": "./dist/x509.js"
         },
+        "./pdf-signature": {
+            "types": "./dist/pdf-signature.d.ts",
+            "default": "./dist/pdf-signature.js"
+        },
         "./signing": {
             "types": "./dist/signing.d.ts",
             "default": "./dist/signing.js"

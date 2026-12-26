@@ -52,6 +52,10 @@ el código salen del navegador ni quedan en los registros, y que nada se sale de
 | Se rechaza un reto repetido, ajeno o caducado, y otra cartera | Navegador: «un enlace usado…». `tests/presentation.test.ts` |
 | Dos certificados de la misma cartera llevan claves distintas | `tests/issuer.test.ts`: «uses another key for each certificate, that it can work out again» |
 | Una respuesta que el servidor altera se rechaza | Navegador: «un enlace usado, el certificado de otra cartera o una respuesta alterada no valen» |
+| Ana firma un PDF y se rechaza si cambia un solo byte | Navegador: «cualquiera comprueba quién firmó un PDF…». `tests/pdf-signature.test.ts`: «a signed PDF that changes»; con `EVERY_BYTE`, todos los bytes |
+| Lo firmado antes de anular la firma sigue valiendo, y lo de después no | Navegador: «crear otra anula la anterior…». `tests/pdf-signature.test.ts`: «is still valid if the signature was revoked afterwards, and not before» |
+| La firma del PDF es estándar | `tests/pdf-signature.test.ts`: «is valid for OpenSSL», con OpenSSL 3.5 |
+| El documento no sale del navegador, ni al firmarlo ni al comprobarlo | Navegador: «firma un PDF en la cartera…» y «cualquiera comprueba quién firmó un PDF…» |
 | La firma se crea con Cl@ve y una contraseña, y su clave solo se guarda cifrada | Navegador: «crea su firma con una contraseña…». `packages/core/tests/signing.test.ts` |
 | Crear otra firma anula la anterior, y se anula sin la cartera | Navegador: «crear otra anula la anterior…». `tests/signature.test.ts` |
 | El certificado de una persona no pasa por el de un organismo, ni al revés | `packages/core/tests/signing.test.ts` |

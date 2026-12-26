@@ -12,7 +12,7 @@ const SECTIONS = [
     },
     {
         title: 'Comprobar un documento',
-        text: 'Un certificado, con su código y el DNI o NIE de la persona: verás si está en el padrón de Madrid, y nada más de ella. O un anuncio, solo con su código.',
+        text: 'Un certificado, con su código y el DNI o NIE de la persona: verás si está en el padrón de Madrid, y nada más de ella. O un anuncio, solo con su código. O un PDF firmado, con el propio archivo.',
         href: '/public/verify',
     },
     {

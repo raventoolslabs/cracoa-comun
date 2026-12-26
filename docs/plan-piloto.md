@@ -257,9 +257,9 @@ Segunda entrega:
 
 - [x] Una respuesta de Cl@ve alterada o sin firma se rechaza
 - [x] Un reto repetido, caducado o dirigido a otro servicio se rechaza
-- [ ] Ana firma un PDF y se rechaza si cambia un solo byte
-- [ ] La firma anterior a una revocación sigue siendo válida
-- [ ] Ana demuestra ser la titular desde la wallet, sin dar su DNI
+- [x] Ana firma un PDF y se rechaza si cambia un solo byte
+- [x] La firma anterior a una revocación sigue siendo válida
+- [x] Ana demuestra ser la titular desde la wallet, sin dar su DNI
 
 Se medirán también el tiempo de firma y verificación, el tiempo y la memoria para generar cada prueba STARK, su tamaño y el crecimiento de la cadena.
 

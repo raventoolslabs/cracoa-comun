@@ -1,9 +1,8 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
-import { Badge, Button } from '@comun/ui/components';
+import { Badge, Button, type OutcomeProps } from '@comun/ui/components';
 import type { Identified } from '../../lib/wallet';
 import clave from './clave.png';
-import type { OutcomeProps } from './outcome';
 
 /** Lo que trae la vuelta de Cl@ve: el código, o por qué no lo hay. null, si no se viene de allí. */
 export const returnFromClave = (): { code: string } | 'unidentified' | 'unknown' | null => {

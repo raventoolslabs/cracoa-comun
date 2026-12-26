@@ -11,6 +11,7 @@ import { generateKeyPair } from '@comun/core/pqc';
 import { openSeed, type SealedSeed, signingEntry } from '@comun/core/signing';
 import { imprintOf, readTimestamp } from '@comun/core/timestamp';
 import { readCertificate, readPersonCertificate } from '@comun/core/x509';
+import PDFDocument from 'pdfkit';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { createPublicClient, http, stringToHex } from 'viem';
 import { claim, readOffer } from '../extension/src/issuance.js';
@@ -72,8 +73,10 @@ const register = async () => {
     assert.fail('the certificates are not registered');
 };
 
+const currentPage = () => page;
+
 /** Que nada se salga, a lo ancho de un escritorio y de un móvil, en claro y en oscuro. */
-const look = async (name: string) => {
+const look = async (name: string, page: Page = currentPage()) => {
     for (const size of SIZES) {
         await page.setViewportSize(size);
         const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -371,11 +374,120 @@ describe('pedir un certificado', () => {
         await home.close();
     });
 
+    const makePdf = (text: string) =>
+        new Promise<Buffer>((resolve) => {
+            const doc = new PDFDocument();
+            const chunks: Buffer[] = [];
+            doc.on('data', (chunk: Buffer) => chunks.push(chunk)).on('end', () => resolve(Buffer.concat(chunks)));
+            doc.text(text).end();
+        });
+    const choose = (target: Page, name: string, buffer: Buffer) =>
+        target.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/pdf', buffer });
+    let signedPdf: Buffer;
+    /** Quien recibe el PDF, en otro navegador y sin cartera. */
+    const verifyPdf = async (buffer: Buffer, expected: string) => {
+        await page.goto('about:blank');
+        await page.goto(`${SITE}/verify`);
+        await choose(page, 'contrato-de-alquiler-firmado.pdf', buffer);
+        await title(expected);
+    };
+    const openSigner = async () => {
+        const home = await openWallet();
+        const opened = context.waitForEvent('page');
+        await home.getByRole('link', { name: 'Firmar un PDF' }).click();
+        const tab = await opened;
+        await home.close();
+        return tab;
+    };
+
+    step('firma un PDF en la cartera, y solo sale de ella la huella de la firma', async () => {
+        const tab = await openSigner();
+        const requests: string[] = [];
+        tab.on('request', (request) => requests.push(`${request.url()} ${request.postData() ?? ''}`));
+        const see = (text: string) => tab.getByText(text).waitFor();
+        const contract = await makePdf('Contrato de alquiler');
+        await tab.getByRole('button', { name: 'Elegir PDF' }).waitFor();
+        await look('firmar-elegir', tab);
+        await choose(tab, 'nada.pdf', Buffer.from('hola'));
+        await see('Ese archivo no es un PDF, o está dañado.');
+        await look('firmar-no-pdf', tab);
+        await choose(tab, 'contrato-de-alquiler.pdf', contract);
+        await see('1 página · 1 KB');
+        assert.match((await tab.getByRole('link', { name: 'Ver' }).getAttribute('href'))!, /^blob:chrome-extension:/);
+        await look('firmar', tab);
+
+        const sign = async (password: string) => {
+            await tab.getByLabel('Contraseña de tu firma').fill(password);
+            await tab.getByRole('button', { name: 'Firmar y descargar' }).click();
+        };
+        await sign('otra contraseña');
+        await see('Esa no es la contraseña de tu firma.');
+        await look('firmar-otra-contrasena', tab);
+        await context.route('**/timestamp', (route) => route.fulfill({ status: 503, json: {} }));
+        await sign(PASSWORD);
+        await see('No se ha podido poner la fecha');
+        await look('firmar-sin-fecha', tab);
+        await context.unroute('**/timestamp');
+        await tab.getByRole('button', { name: 'Volver a intentarlo' }).click();
+        const downloaded = tab.waitForEvent('download');
+        await sign(PASSWORD);
+        const file = await downloaded;
+        assert.equal(file.suggestedFilename(), 'contrato-de-alquiler-firmado.pdf');
+        signedPdf = await readFile(await file.path());
+        await see('Se ha descargado contrato-de-alquiler-firmado.pdf');
+        await look('firmar-hecho', tab);
+
+        await tab.getByRole('button', { name: 'Firmar otro' }).click();
+        await choose(tab, 'firmado.pdf', signedPdf);
+        await see('Ese documento ya lleva una firma.');
+        await tab.close();
+
+        // Al sello va una huella; a la red, el identificador de la firma. Lo demás se queda aquí.
+        const sent = requests.filter((request) => !/^(chrome-extension|blob|data):/.test(request));
+        assert.ok(sent.some((request) => /\/timestamp \{"imprint":"[0-9a-f]{128}"\}$/.test(request)));
+        for (const request of sent) assert.match(request, /\/(timestamp|chain) \{.{1,400}\}$/);
+        for (const secret of [ANA, 'García', 'contrato', PASSWORD]) assert.ok(!sent.join().includes(secret), secret);
+    });
+
+    step('cualquiera comprueba quién firmó un PDF, y se rechaza si cambia un solo byte', async () => {
+        [page, previous] = [previous, page];
+        const sentBefore = sent.length;
+        await verifyPdf(signedPdf, 'En preparación');
+        await look('pdf-preparacion');
+        const signature = await storedSignature();
+        assert.equal(await statusOf(signature), UNKNOWN);
+        await env.restartApi();
+        await reaches(signature, ACTIVE);
+        await button('Volver a comprobar').click();
+        await title('Firma válida');
+        await look('pdf-valido');
+        const seen = await page.locator('main').innerText();
+        for (const text of ['Ana García López', ANA]) assert.ok(seen.includes(text));
+        assert.doesNotMatch(seen, /Después anuló/);
+
+        const altered = Buffer.from(signedPdf);
+        altered[altered.length >> 2] ^= 1;
+        await verifyPdf(altered, 'El documento ha cambiado');
+        await look('pdf-cambiado');
+        await verifyPdf(Buffer.concat([signedPdf, Buffer.from('\n')]), 'El documento ha cambiado');
+        await verifyPdf(await makePdf('Sin firmar'), 'Este PDF no está firmado');
+        await look('pdf-sin-firma');
+        const foreign = Buffer.concat([await makePdf('Otra'), Buffer.from('/ByteRange [ 0 1 2 3 ]')]);
+        await verifyPdf(foreign, 'Aquí no se puede comprobar');
+        await page.route('**/chain', (route) => route.abort());
+        await verifyPdf(signedPdf, 'No se puede comprobar ahora');
+        await page.unroute('**/chain');
+        await page.goto(`${SITE}/verify`);
+        await choose(page, 'nada.pdf', Buffer.from('hola'));
+        await page.getByText('Ese archivo no es un PDF, o está dañado.').waitFor();
+        // Ni el PDF ni quién lo firma salen del navegador.
+        const requests = sent.slice(sentBefore).join('\n');
+        for (const secret of ['%PDF', ANA, 'García', 'contrato']) assert.ok(!requests.includes(secret), secret);
+        [page, previous] = [previous, page];
+    });
+
     step('crear otra anula la anterior, y se anula sin la cartera', async () => {
         const first = await storedSignature();
-        assert.equal(await statusOf(first), UNKNOWN);
-        await env.restartApi();
-        await reaches(first, ACTIVE);
 
         await page.goto(`${SITE}/signature`);
         await identify('Ana García', 'signature');
@@ -385,6 +497,12 @@ describe('pedir un certificado', () => {
         await title('Tu firma está lista');
         const second = await storedSignature();
         assert.equal(await statusOf(first), REVOKED);
+        // Lo firmado antes sigue valiendo.
+        [page, previous] = [previous, page];
+        await verifyPdf(signedPdf, 'Firma válida');
+        await page.getByRole('heading', { name: 'Después anuló su firma' }).waitFor();
+        await look('pdf-anulada-despues');
+        [page, previous] = [previous, page];
         await env.restartApi();
         await reaches(second, ACTIVE);
 
@@ -404,6 +522,13 @@ describe('pedir un certificado', () => {
         await title('Has anulado tu firma');
         await look('firma-anulada');
         assert.equal(await statusOf(second), REVOKED);
+        // La cartera se entera al abrirla.
+        const tab = await context.newPage();
+        await tab.goto(`chrome-extension://${new URL(context.serviceWorkers()[0].url()).host}/index.html#sign`);
+        await tab.getByRole('heading', { name: 'No tienes una firma activa' }).waitFor();
+        await look('firmar-sin-firma', tab);
+        await tab.close();
+        assert.equal(await storedSignature(), undefined);
 
         await page.route('**/issuer/signatures', (route) => route.fulfill({ status: 503, json: {} }));
         await page.goto(`${SITE}/signature`);
