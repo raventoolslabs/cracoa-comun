@@ -117,6 +117,8 @@ const page = (body: string) =>
 export const claveServer = (port: number, { provider, gateway }: { provider: string; gateway: string }) => {
     const issuer = `http://localhost:${port}`;
     const server = createServer(async (request, response) => {
+        // El icono que pide el navegador.
+        if (request.method !== 'POST') return response.writeHead(405).end();
         const html = (status: number, body: string) =>
             response.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(page(body));
         let text = '';

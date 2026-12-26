@@ -5,7 +5,6 @@ import { issuerUrlOf } from '@comun/core/issuance';
 import { AppDeps } from './http/hono-app.js';
 import { PublishAnnouncementsHandler } from '../app/use-cases/bulletin/publish-announcements.handler.js';
 import { RegisterCertificatesHandler } from '../app/use-cases/issuance/register-certificates.handler.js';
-import type { Identified, PendingIdentification } from '../app/use-cases/identification/identification.js';
 import { APP_SLUG, Config, IDENTIFICATION_SECONDS, TOKEN_SECONDS } from '../app/config.js';
 import { BesuAdapter } from '../infrastructure/chain/besu.adapter.js';
 import { ClaveAdapter } from '../infrastructure/clave/clave.adapter.js';
@@ -26,18 +25,6 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
     const chain = new BesuAdapter(config.besuUrl, keys);
     const certificates = new PgCertificateRepository(pool);
     const { issuer, publicUrl, clave } = config;
-    const identification = (returnUrl: string) =>
-        clave && {
-            provider: new ClaveAdapter({
-                url: clave.url,
-                provider: clave.provider,
-                credentials: readFileSync(clave.credentialsPath, 'utf8'),
-                gatewayCertificate: readFileSync(clave.gatewayCertificatePath, 'utf8'),
-                returnUrl,
-            }),
-            pending: new MemoryOneTimeStore<PendingIdentification>(IDENTIFICATION_SECONDS),
-            identified: new MemoryOneTimeStore<Identified>(TOKEN_SECONDS),
-        };
 
     return {
         announcements: new PgAnnouncementRepository(pool),
@@ -47,7 +34,7 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
         keys,
         proposals: new PgProposalRepository(pool),
         issuance:
-            issuer && publicUrl
+            issuer && publicUrl && clave
                 ? {
                       organization: config.adminOrganization,
                       issuer,
@@ -55,7 +42,17 @@ export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirm
                       chain,
                       keys,
                       residents: new FictionalResidents(),
-                      identification: identification(new URL('/comun/api/public/clave/response', publicUrl).href),
+                      identification: {
+                          provider: new ClaveAdapter({
+                              url: clave.url,
+                              provider: clave.provider,
+                              credentials: readFileSync(clave.credentialsPath, 'utf8'),
+                              gatewayCertificate: readFileSync(clave.gatewayCertificatePath, 'utf8'),
+                              returnUrl: new URL('/comun/api/public/clave/response', publicUrl).href,
+                          }),
+                          pending: new MemoryOneTimeStore(IDENTIFICATION_SECONDS),
+                          identified: new MemoryOneTimeStore(TOKEN_SECONDS),
+                      },
                       certificates,
                       printer: new PdfCertificatePrinter(publicUrl),
                       offers: new MemoryOneTimeStore(TOKEN_SECONDS),

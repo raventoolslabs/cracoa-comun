@@ -30,6 +30,11 @@
     --color-cracoa-pink: #ff5cad;
     --color-cracoa-orange: #ff9f5c;
 
+    /* Los de Cl@ve, para su botón. Iguales en oscuro: su logotipo necesita fondo blanco. */
+    --color-clave: #e76500;
+    --color-clave-soft: #f9dcc4;
+    --color-clave-ink: #1d1d1b;
+
     --shadow-sm: 0 1px 2px rgba(11, 16, 32, 0.04), 0 4px 12px rgba(11, 16, 32, 0.04);
 
     --font-sans: var(--font-geist), system-ui, sans-serif;

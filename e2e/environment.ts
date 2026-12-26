@@ -6,9 +6,10 @@ import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import pg from 'pg';
+import { claveKeys, claveServer } from './clave.js';
 
 const ROOT = join(import.meta.dirname, '..');
-const [WEB, API, CHAIN, DB, CRACOA] = [6412, 6413, 6414, 6415, 6416];
+const [WEB, API, CHAIN, DB, CRACOA, CLAVE] = [6412, 6413, 6414, 6415, 6416, 6417];
 const POSTGRES = 'comun-e2e-postgres';
 const DATABASE_URL = `postgres://postgres:e2e@127.0.0.1:${DB}/postgres`;
 export const ISSUER = 'PRB000005';
@@ -16,6 +17,7 @@ export const ISSUER = 'PRB000005';
 /** El mismo servidor con dos nombres: con el primero solo se sirve la zona pública. La extensión lleva escrito este. */
 export const PUBLIC_URL = `http://localhost:${WEB}`;
 export const ADMIN_URL = `http://127.0.0.1:${WEB}`;
+export const CLAVE_URL = `http://localhost:${CLAVE}/Proxy2/ServiceProvider`;
 
 /** Quien entra es el token: dos personas que administran el registro y una que no. */
 export const USERS: Record<string, object> = Object.fromEntries(
@@ -124,6 +126,9 @@ export const startEnvironment = async ({ prover = '' } = {}) => {
         response.writeHead(user ? 200 : 401, { 'content-type': 'application/json' }).end(JSON.stringify(user ?? {}));
     });
 
+    const keys = claveKeys(join(dir, 'clave'));
+    const clave = claveServer(CLAVE, keys);
+
     const startApi = async () => {
         run('api', 'node', ['--import', 'tsx', 'src/index.ts'], {
             PORT: String(API),
@@ -136,6 +141,10 @@ export const startEnvironment = async ({ prover = '' } = {}) => {
             COMUN_ADMIN_ORGANIZATION: 'e2e',
             COMUN_ISSUER: ISSUER,
             COMUN_PROVER: prover,
+            COMUN_CLAVE_URL: CLAVE_URL,
+            COMUN_CLAVE_PROVIDER: 'simulado',
+            COMUN_CLAVE_KEY: keys.providerPath,
+            COMUN_CLAVE_CERT: keys.gatewayCertificatePath,
         });
         await until('api', async () => (await fetch(`http://127.0.0.1:${API}/health`)).ok, processes.get('api'));
     };
@@ -167,6 +176,7 @@ export const startEnvironment = async ({ prover = '' } = {}) => {
     const stop = async () => {
         for (const name of ['web', 'api', 'anvil']) await halt(name);
         cracoa.close();
+        clave.close();
         clean();
     };
 

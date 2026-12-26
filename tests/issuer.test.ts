@@ -148,11 +148,16 @@ const post = (path: string, body?: unknown, headers: Record<string, string> = {}
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify(body),
     });
+/** Pide la oferta quien se ha identificado con Cl@ve, desde el mismo navegador. */
+const ask = (idNumber: string) => {
+    const code = deps.identification.identified.issue({ idNumber, browser: 'mine' });
+    return post('/offers', { code }, { Cookie: 'comun_browser=mine' });
+};
 const offerTo = async (idNumber: string): Promise<string> => {
-    const { status, body } = await post('/offers', { idNumber });
+    const { status, body } = await ask(idNumber);
     assert.equal(status, 201);
-    assert.equal(body.credential_issuer, ISSUER_URL);
-    return body.grants[PRE_AUTHORIZED_CODE]['pre-authorized_code'];
+    assert.equal(body.offer.credential_issuer, ISSUER_URL);
+    return body.offer.grants[PRE_AUTHORIZED_CODE]['pre-authorized_code'];
 };
 const redeem = (code: string, grant = PRE_AUTHORIZED_CODE) =>
     call('/token', {
@@ -264,24 +269,24 @@ describe('issuing', () => {
         assert.equal((await post('/credential', {})).status, 401);
         assert.equal((await redeem('x', 'authorization_code')).body.error, 'unsupported_grant_type');
         assert.equal((await call('/token', { method: 'POST' })).body.error, 'invalid_request');
-        assert.equal((await post('/offers', { idNumber: '12345678Z' })).status, 400);
+        assert.equal((await ask('12345678Z')).status, 400);
         assert.equal(saved.length, 0);
     });
 
     it('offers it once to who has identified, in the browser that started', async () => {
-        const identify = () => deps.identification!.identified.issue({ idNumber: '99999999R', browser: 'mine' });
-        const ask = (code: string, browser?: string) =>
+        const identify = () => deps.identification.identified.issue({ idNumber: '99999999R', browser: 'mine' });
+        const redeemIn = (code: string, browser?: string) =>
             post('/offers', { code }, browser ? { Cookie: `comun_browser=${browser}` } : {});
 
         const code = identify();
-        const { status, body } = await ask(code, 'mine');
+        const { status, body } = await redeemIn(code, 'mine');
         assert.equal(status, 201);
         assert.deepEqual(body.resident, { idNumber: '99999999R', name: 'Ana García López' });
         assert.equal(body.offer.credential_issuer, ISSUER_URL);
-        assert.equal((await ask(code, 'mine')).status, 400, 'used');
+        assert.equal((await redeemIn(code, 'mine')).status, 400, 'used');
         // Quien preparó la petición tiene el secreto y no el código; quien se identificó, al revés.
-        assert.equal((await ask('nope', 'mine')).status, 400);
-        for (const browser of [undefined, 'another']) assert.equal((await ask(identify(), browser)).status, 400);
+        assert.equal((await redeemIn('nope', 'mine')).status, 400);
+        for (const browser of [undefined, 'another']) assert.equal((await redeemIn(identify(), browser)).status, 400);
     });
 
     it('offers nothing if the organism could not register it', async () => {
@@ -289,13 +294,16 @@ describe('issuing', () => {
         const good = organism;
         for (const change of changes) {
             organism = { ...good, ...change };
-            assert.equal((await post('/offers', { idNumber: '99999999R' })).status, 503);
+            assert.equal((await ask('99999999R')).status, 503);
         }
         [organism, custody] = [good, []];
-        assert.equal((await post('/offers', { idNumber: '99999999R' })).status, 503);
+        assert.equal((await ask('99999999R')).status, 503);
 
         app = start(null);
-        assert.deepEqual(await call('/residents'), { status: 503, body: { error: 'temporarily_unavailable' } });
+        assert.deepEqual(await call('/openid-credential-issuer'), {
+            status: 503,
+            body: { error: 'temporarily_unavailable' },
+        });
     });
 
     it('describes itself', async () => {
@@ -303,8 +311,8 @@ describe('issuing', () => {
         assert.equal(body.credential_issuer, ISSUER_URL);
         assert.equal(body.credential_endpoint, `${ISSUER_URL}/credential`);
         assert.equal((await call('/oauth-authorization-server')).body.token_endpoint, `${ISSUER_URL}/token`);
-        const { residents } = (await call('/residents')).body;
-        assert.deepEqual(Object.keys(residents[0]), ['idNumber', 'name']);
+        // Sin identificarse no se sabe quién está en el padrón.
+        assert.equal((await app.request('/api/public/issuer/residents')).status, 404);
     });
 
     it('expires when a day starts in Spain, also across the clock change', () => {
@@ -327,7 +335,7 @@ describe('the wallet', () => {
 
     it('gets the certificate of an offer', async (t) => {
         connect(t);
-        const { body: offer } = await post('/offers', { idNumber: 'X0000000T' });
+        const { offer } = (await ask('X0000000T')).body;
         const credential = await claimForWallet(ISSUER_URL, readOffer(offer, ISSUER_URL)!, wallet);
         assert.equal(credential.fields[0].value, 'Omar Benali');
         assert.equal(documentIdOf(credential.csv), saved[0].documentId);
@@ -362,7 +370,7 @@ describe('the wallet', () => {
         );
         await assert.rejects(claimForWallet(ISSUER_URL, await offerTo('99999999R'), wallet), /not of this issuer/);
 
-        const { body: offer } = await post('/offers', { idNumber: '99999999R' });
+        const { offer } = (await ask('99999999R')).body;
         const strange = [
             { ...offer, credential_issuer: `${ISSUER_URL}/other` },
             { ...offer, credential_configuration_ids: ['other'] },

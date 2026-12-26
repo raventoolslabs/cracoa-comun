@@ -29,7 +29,7 @@ export interface AppDeps {
     chain: Chain;
     keys: KeyStore;
     proposals: ProposalRepository;
-    // null, si no hay organismo emisor: no se emiten certificados.
+    // null, si falta el organismo emisor o Cl@ve: no se emiten certificados.
     issuance: IssuanceDeps | null;
     // Tras la segunda firma: hay algo que anunciar en el boletín.
     onConfirmed: () => void;

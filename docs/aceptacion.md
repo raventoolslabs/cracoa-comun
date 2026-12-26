@@ -1,4 +1,6 @@
-# Aceptación de la primera entrega
+# Aceptación
+
+## Primera entrega, fases 0 a 4
 
 Cada criterio del [plan](plan-piloto.md#criterios-de-aceptación) y lo que lo comprueba. «Navegador» es
 `e2e/acceptance.test.ts` (`pnpm e2e`), con personas ficticias y una red que solo existe mientras dura.
@@ -27,3 +29,16 @@ Además, en el navegador se comprueba «más de 3 años» con una prueba STARK r
 el código salen del navegador ni quedan en los registros, y que nada se sale de la pantalla a 360 px.
 
 **A mano, en PRE:** el flujo completo en un móvil para comprobar, y el tiempo que tarda allí la respuesta de «más de 3 años».
+
+## Fase 5: Cl@ve de pruebas
+
+| Criterio | Dónde se comprueba |
+|---|---|
+| Una persona de prueba completa la petición con Cl@ve | Navegador, con un Cl@ve simulado: «la cartera confirma…». Con el de verdad, a mano en PRE |
+| Una respuesta alterada, sin firma o firmada por otro se rechaza | `tests/clave.test.ts`: «rejects a response that is altered, unsigned or from someone else» |
+| Un reto repetido, caducado o dirigido a otro servicio se rechaza | `tests/clave.test.ts`: «rejects a response that is repeated, expired, or for another request or service» |
+| Quien cancela, o no está en el padrón, no pide nada | Navegador: «sin identificarse no se pide nada» |
+| El código solo vale una vez y en el navegador que empezó | `tests/issuer.test.ts`: «offers it once to who has identified, in the browser that started» |
+| De quien se identifica no queda nada en los registros | Navegador: «ni el DNI ni el código…». `tests/clave.test.ts`: «lets in only the fictional residents, and writes nothing about anyone» |
+
+**A mano, en PRE:** la petición completa con el certificado de pruebas, y que reenviar la misma respuesta se rechaza.

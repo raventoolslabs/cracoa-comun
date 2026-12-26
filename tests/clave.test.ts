@@ -176,9 +176,7 @@ describe('identifying with Cl@ve', () => {
 
 describe('without Cl@ve', () => {
     it('identifies nobody', async () => {
-        for (const issuance of [null, { identification: null } as IssuanceDeps]) {
-            app = createApp({ issuance } as AppDeps);
-            assert.equal((await app.request('/api/public/clave/start', { method: 'POST' })).status, 503);
-        }
+        app = createApp({ issuance: null } as AppDeps);
+        assert.equal((await app.request('/api/public/clave/start', { method: 'POST' })).status, 503);
     });
 });

@@ -20,8 +20,7 @@ export interface IssuanceDeps {
     residents: Residents;
     certificates: CertificateRepository;
     printer: CertificatePrinter;
-    /** null, si no está configurado Cl@ve. */
-    identification: Identification | null;
+    identification: Identification;
     /** Los de las ofertas y los de acceso guardan el DNI o NIE de quien pide. */
     offers: OneTimeStore<string>;
     tokens: OneTimeStore<string>;

@@ -20,25 +20,40 @@ const readWallet = (): Wallet => {
 /** Si está instalada. `initial` es lo que se supone en el servidor, que no lo sabe. */
 export const useWallet = (initial: Wallet): Wallet => useSyncExternalStore(subscribe, readWallet, () => initial);
 
-export interface Resident {
-    idNumber: string;
-    name: string;
-}
-
-const issuer = async (path: string, init?: RequestInit) => {
-    const response = await fetch(`${PUBLIC_API}/issuer${path}`, { signal: AbortSignal.timeout(15_000), ...init });
-    if (!response.ok) throw new Error(`The issuer answered ${response.status}`);
+const post = async (path: string, body?: unknown) => {
+    const response = await fetch(`${PUBLIC_API}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`${path} answered ${response.status}`, { cause: response.status });
     return response.json();
 };
 
-export const listResidents = async (): Promise<Resident[]> => (await issuer('/residents')).residents;
-
-/** Pide la oferta y se la pasa a la cartera. Vuelve cuando la persona la confirma, con el certificado, o la rechaza. */
-export const requestCertificate = async (idNumber: string): Promise<Receipt> => {
-    const offer: CredentialOffer = await issuer('/offers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idNumber }),
-    });
-    return window.comun ? window.comun.receive(offer) : 'failed';
+/** Se va a Cl@ve, que vuelve a esta página con `#code=…` o `#error=…`. */
+export const identify = async () => {
+    const { url, fields }: { url: string; fields: Record<string, string> } = await post('/clave/start');
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = url;
+    for (const [name, value] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        Object.assign(input, { type: 'hidden', name, value });
+        form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
 };
+
+export interface Identified {
+    resident: { idNumber: string; name: string };
+    offer: CredentialOffer;
+}
+
+/** Quién se ha identificado, con la oferta de su certificado. null, si hay que identificarse otra vez. */
+export const identifiedBy = (code: string): Promise<Identified | null> =>
+    post('/issuer/offers', { code }).catch((error: Error) => {
+        if (error.cause === 400) return null;
+        throw error;
+    });

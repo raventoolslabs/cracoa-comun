@@ -9,10 +9,11 @@ import { disclose } from '@comun/core/disclosure';
 import { generateKeyPair } from '@comun/core/pqc';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { claim, readOffer } from '../extension/src/issuance.js';
-import { ADMIN_URL, type Environment, ISSUER, PUBLIC_URL, startEnvironment, USERS } from './environment.js';
+import { ADMIN_URL, CLAVE_URL, type Environment, ISSUER, PUBLIC_URL, startEnvironment, USERS } from './environment.js';
 
 const SITE = `${PUBLIC_URL}/comun/public`;
 const ISSUER_URL = `${PUBLIC_URL}/comun/api/public/issuer`;
+const CLAVE_API = `${PUBLIC_URL}/comun/api/public/clave`;
 const [ANA, OMAR] = ['99999999R', 'X0000000T'];
 const SHOTS = process.env.E2E_SHOTS;
 /** Lo que no ve quien pide su certificado. */
@@ -28,14 +29,22 @@ let page: Page;
 const sent: string[] = [];
 const errors: string[] = [];
 
-/** Sin la cartera: canjea la oferta como lo haría ella. */
+/** Sin navegador ni cartera: se identifica en Cl@ve y canjea la oferta como lo harían ellos. */
 const issue = async (idNumber: string) => {
+    const send = (url: string, fields: Record<string, string>) =>
+        fetch(url, { method: 'POST', body: new URLSearchParams(fields), redirect: 'manual' });
+    const started = await fetch(`${CLAVE_API}/start`, { method: 'POST' });
+    const { url, fields } = (await started.json()) as { url: string; fields: Record<string, string> };
+    const answer = await (await send(url, { ...fields, who: idNumber })).text();
+    const SAMLResponse = /name="SAMLResponse" value="([^"]*)"/.exec(answer)![1];
+    const back = await send(`${CLAVE_API}/response`, { SAMLResponse, RelayState: fields.RelayState });
     const response = await fetch(`${ISSUER_URL}/offers`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ idNumber }),
+        headers: { 'content-type': 'application/json', cookie: started.headers.get('set-cookie')!.split(';')[0] },
+        body: JSON.stringify({ code: back.headers.get('location')!.split('#code=')[1] }),
     });
-    return claim(ISSUER_URL, readOffer(await response.json(), ISSUER_URL)!, generateKeyPair());
+    const { offer } = (await response.json()) as { offer: unknown };
+    return claim(ISSUER_URL, readOffer(offer, ISSUER_URL)!, generateKeyPair());
 };
 
 /** Que nada se salga, a lo ancho de un escritorio y de un móvil, en claro y en oscuro. */
@@ -129,8 +138,14 @@ describe('pedir un certificado', () => {
     let context: BrowserContext;
     let previous: Page;
     const button = (name: string) => page.getByRole('button', { name, exact: true });
-    const request = async (who: string) => {
-        await page.getByText(who).click();
+    /** Va a Cl@ve y vuelve; `who`, uno de los botones del simulado. */
+    const identify = async (who: string) => {
+        await button('Identificarme con Cl@ve').click();
+        await page.waitForURL(CLAVE_URL);
+        await page.getByRole('button', { name: who }).click();
+        await page.waitForURL(`${SITE}/certificate`);
+    };
+    const request = async () => {
         const opened = context.waitForEvent('page');
         await button('Pedir certificado').click();
         const wallet = await opened;
@@ -175,7 +190,10 @@ describe('pedir un certificado', () => {
     step('la cartera confirma, la página descarga el PDF y la cartera no guarda nada', async () => {
         await page.goto(`${SITE}/certificate`);
         await look('pedir');
-        let wallet = await request('Ana García');
+        await identify('Ana García');
+        await page.getByRole('heading', { name: 'Ana García López' }).waitFor();
+        await look('pedir-identificada');
+        let wallet = await request();
         await lookWallet(wallet, 'cartera-pedir');
         await look('pedir-esperando');
         await wallet.getByRole('button', { name: 'Rechazar' }).click();
@@ -183,7 +201,7 @@ describe('pedir un certificado', () => {
         await look('pedir-rechazado');
         await button('Volver a pedirlo').click();
 
-        wallet = await request('Ana García');
+        wallet = await request();
         const downloaded = page.waitForEvent('download');
         await wallet.getByRole('button', { name: 'Confirmar' }).click();
         const file = await downloaded;
@@ -211,9 +229,32 @@ describe('pedir un certificado', () => {
         await title('Empadronamiento confirmado');
     });
 
+    step('sin identificarse no se pide nada', async () => {
+        for (const [who, message, name] of [
+            ['Cancelar', 'No hemos podido comprobar quién eres', 'pedir-sin-identificar'],
+            ['Alguien que no está', 'No estás en el padrón de pruebas', 'pedir-desconocido'],
+        ]) {
+            await page.goto(`${SITE}/certificate`);
+            await identify(who);
+            await title(message);
+            await look(name);
+        }
+        // Al recargar no se repite nada: el código ya no está en la dirección.
+        await page.reload();
+        await button('Identificarme con Cl@ve').waitFor();
+        await page.route(`${CLAVE_API}/start`, (route) => route.abort());
+        await button('Identificarme con Cl@ve').click();
+        await title('Ahora no te puedes identificar');
+        await look('pedir-sin-clave');
+        await page.unroute(`${CLAVE_API}/start`);
+        const [{ count }] = await env.query('SELECT count(*) FROM app_comun.certificate');
+        assert.equal(count, '1');
+    });
+
     step('si se cancela en la página y se confirma en la cartera, el certificado no se pierde', async () => {
         await page.goto(`${SITE}/certificate`);
-        const wallet = await request('Omar Benali');
+        await identify('Omar Benali');
+        const wallet = await request();
         await button('Cancelar').click();
         await button('Pedir certificado').waitFor();
         await wallet.getByRole('button', { name: 'Confirmar' }).click();
