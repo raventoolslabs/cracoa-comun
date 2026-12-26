@@ -110,8 +110,8 @@ function IdForm({
             <div className="mt-9 max-w-[620px] border-t border-line-soft pt-5 sm:mt-11">
                 <h2 className="font-semibold tracking-tight">Qué vas a ver</h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-mute">
-                    Si esa persona está en el padrón de Madrid. También puedes comprobar si lleva más de 3 años.
-                    No verás su nombre, su domicilio ni ningún otro dato.
+                    Si esa persona está en el padrón de Madrid. También puedes comprobar si lleva más de 3 años. No
+                    verás su nombre, su domicilio ni ningún otro dato.
                 </p>
             </div>
         </>

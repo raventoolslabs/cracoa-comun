@@ -226,6 +226,17 @@ una conexión, responde 429.
 - **El programa está guardado compilado** en `stark/prover/registered_before.bin`, y la web solo acepta su identificador
   (`RESIDENCE_PROGRAM`). Si cambia `stark/methods`, hay que actualizar los dos: `cargo test --release` en `stark/` avisa.
 
+## Aceptación (`e2e/`)
+
+`pnpm e2e` recorre la primera entrega en un navegador, con el backend, la web y la cartera de verdad. Cada criterio y lo que lo
+comprueba están en [docs/aceptacion.md](docs/aceptacion.md).
+
+- **No toca ninguna red ni base de datos que ya exista:** arranca Anvil, un Postgres en Docker y un Cracoa simulado en los
+  puertos 6412 a 6416, crea la red en una carpeta temporal y lo borra todo al acabar.
+- **Necesita** Foundry, Docker y el Chromium de Playwright (`pnpm exec playwright-core install chromium`).
+- **«Más de 3 años»** solo se prueba entero con `COMUN_PROVER`, la ruta del ejecutable de `stark/prover`.
+- Con `E2E_SHOTS=carpeta` guarda cada pantalla a 1280 y 360 px, en claro y en oscuro.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:

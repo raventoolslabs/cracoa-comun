@@ -1,0 +1,430 @@
+// La primera entrega, de principio a fin y en un navegador. Con E2E_SHOTS=carpeta guarda cada pantalla.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { documentIdOf, formatCsv, parseCsv } from '@comun/core/csv';
+import { disclose } from '@comun/core/disclosure';
+import { generateKeyPair } from '@comun/core/pqc';
+import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
+import { claim, readOffer } from '../extension/src/issuance.js';
+import { ADMIN_URL, type Environment, ISSUER, PUBLIC_URL, startEnvironment, USERS } from './environment.js';
+
+const SITE = `${PUBLIC_URL}/comun/public`;
+const ISSUER_URL = `${PUBLIC_URL}/comun/api/public/issuer`;
+const [ANA, OMAR] = ['99999999R', 'X0000000T'];
+const SHOTS = process.env.E2E_SHOTS;
+/** Lo que no ve quien pide su certificado. */
+const JARGON = /\bclaves?\b|\bfirma|\bhash\b|blockchain/i;
+const SIZES = [
+    { width: 1280, height: 800 },
+    { width: 360, height: 740 },
+];
+
+let env: Environment;
+let browser: Browser;
+let page: Page;
+const sent: string[] = [];
+const errors: string[] = [];
+
+/** Sin la cartera: canjea la oferta como lo haría ella. */
+const issue = async (idNumber: string) => {
+    const response = await fetch(`${ISSUER_URL}/offers`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ idNumber }),
+    });
+    return claim(ISSUER_URL, readOffer(await response.json(), ISSUER_URL)!, generateKeyPair());
+};
+
+/** Que nada se salga, a lo ancho de un escritorio y de un móvil, en claro y en oscuro. */
+const look = async (name: string) => {
+    for (const size of SIZES) {
+        await page.setViewportSize(size);
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.ok(extra <= 0, `${name} is ${extra}px too wide at ${size.width}`);
+        const text = await page.locator('body').innerText();
+        assert.match(text, /sin validez legal/i, name);
+        if (name.startsWith('pedir')) assert.doesNotMatch(text, JARGON, name);
+        if (!SHOTS) continue;
+        for (const colorScheme of ['light', 'dark'] as const) {
+            await page.emulateMedia({ colorScheme });
+            await page.screenshot({ path: join(SHOTS, `${name}-${size.width}-${colorScheme}.png`), fullPage: true });
+        }
+    }
+};
+const title = (text: string) => page.getByRole('heading', { level: 1, name: text }).waitFor();
+const check = async (csv: string, idNumber: string) => {
+    await page.goto('about:blank');
+    await page.goto(`${SITE}/verify#${csv}`);
+    await page.getByLabel('DNI o NIE de la persona').fill(idNumber);
+    await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+};
+
+/** Cada paso sigue al anterior: si uno falla, los demás no dirían nada. */
+let broken = false;
+const step = (name: string, run: () => Promise<void> | void) =>
+    it(name, async (test) => {
+        if (broken) return test.skip();
+        broken = true;
+        await run();
+        broken = false;
+    });
+
+before(async () => {
+    if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+    [env, browser] = await Promise.all([startEnvironment({ prover: process.env.COMUN_PROVER }), chromium.launch()]);
+    const context = await browser.newContext({ locale: 'es-ES' });
+    context.setDefaultTimeout(8_000);
+    page = await context.newPage();
+    page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`));
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await env.admin('marta', '/organisms', {
+        code: ISSUER,
+        name: 'Ayuntamiento de Madrid (simulado)',
+        authority: 'PRB000003',
+    });
+});
+after(async () => {
+    await browser?.close();
+    await env?.stop();
+});
+
+/** La administración, como una de las personas de USERS. */
+const enter = async (user: string, path = '') => {
+    await page.context().clearCookies();
+    await page.context().addCookies([{ name: 'session', value: user, url: ADMIN_URL }]);
+    await page.unroute('**/api/apps/comun/me');
+    await page.route('**/api/apps/comun/me', (route) => route.fulfill({ json: USERS[user] }));
+    await page.goto(`${ADMIN_URL}/comun${path}`);
+};
+
+describe('el registro, sin entrar con ninguna cuenta', () => {
+    step('enseña los organismos, con las huellas publicadas fuera de la red', async () => {
+        await page.goto(`${SITE}/organisms`);
+        await page.getByText('Ayuntamiento de Madrid').first().waitFor();
+        await look('organismos');
+        await page.locator('details').evaluateAll((all) => all.forEach((one) => one.setAttribute('open', '')));
+        const shown = (await page.locator('main').innerText()).replace(/\s/g, '');
+        const published = JSON.stringify(env.published).match(/[0-9a-f]{64}/g) ?? [];
+        assert.ok(published.length >= 2);
+        for (const fingerprint of published) assert.ok(shown.includes(fingerprint), fingerprint);
+    });
+
+    step('un anuncio se ve entero con su código, sin DNI', async () => {
+        await env.restartApi();
+        await page.goto(`${SITE}/bulletin`);
+        const [{ csv }] = await env.query('SELECT csv FROM app_comun.announcement ORDER BY number LIMIT 1');
+        await page.goto(`${SITE}/verify`);
+        await page.getByLabel('Código de verificación').fill(csv);
+        await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+        await title('Anuncio auténtico');
+        await look('anuncio');
+    });
+});
+
+describe('pedir un certificado', () => {
+    // La extensión necesita su propio navegador, con un perfil.
+    let context: BrowserContext;
+    let previous: Page;
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const request = async (who: string) => {
+        await page.getByText(who).click();
+        const opened = context.waitForEvent('page');
+        await button('Pedir certificado').click();
+        const wallet = await opened;
+        await wallet.getByRole('heading', { name: '¿Pedir este certificado?' }).waitFor();
+        await title('Confírmalo en tu cartera');
+        return wallet;
+    };
+    /** La cartera, en la ventana que abre Chrome: en claro y en oscuro. */
+    const lookWallet = async (wallet: Page, name: string) => {
+        await wallet.setViewportSize({ width: 360, height: 600 });
+        const main = wallet.locator('main');
+        assert.ok(
+            await main.evaluate(
+                (node) => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight,
+            ),
+            name,
+        );
+        assert.doesNotMatch(await wallet.locator('body').innerText(), JARGON);
+        for (const colorScheme of SHOTS ? (['light', 'dark'] as const) : []) {
+            await wallet.emulateMedia({ colorScheme });
+            await wallet.screenshot({ path: join(SHOTS!, `${name}-${colorScheme}.png`) });
+        }
+    };
+
+    before(async () => {
+        const extension = join(import.meta.dirname, '../extension/dist');
+        context = await chromium.launchPersistentContext('', {
+            channel: 'chromium',
+            locale: 'es-ES',
+            args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+        });
+        context.setDefaultTimeout(8_000);
+        previous = page;
+        page = await context.newPage();
+        page.on('pageerror', (error) => errors.push(String(error)));
+    });
+    after(async () => {
+        await context.close();
+        page = previous;
+    });
+
+    step('la cartera confirma, la página descarga el PDF y la cartera no guarda nada', async () => {
+        await page.goto(`${SITE}/certificate`);
+        await look('pedir');
+        let wallet = await request('Ana García');
+        await lookWallet(wallet, 'cartera-pedir');
+        await look('pedir-esperando');
+        await wallet.getByRole('button', { name: 'Rechazar' }).click();
+        await title('No se ha pedido');
+        await look('pedir-rechazado');
+        await button('Volver a pedirlo').click();
+
+        wallet = await request('Ana García');
+        const downloaded = page.waitForEvent('download');
+        await wallet.getByRole('button', { name: 'Confirmar' }).click();
+        const file = await downloaded;
+        assert.equal(file.suggestedFilename(), 'empadronamiento.pdf');
+        assert.equal((await readFile(await file.path())).subarray(0, 5).toString(), '%PDF-');
+        await title('Tu certificado está descargado');
+        await look('pedir-descargado');
+        assert.equal(wallet.isClosed(), true);
+        const csv = parseCsv(await page.locator('main p.font-mono').innerText());
+        assert.ok(csv);
+
+        const [worker] = context.serviceWorkers();
+        // En texto: aquí no están los tipos de Chrome.
+        const keys = (area: string) => worker.evaluate(`chrome.storage.${area}.get(null).then(Object.keys)`);
+        const stored = [await keys('local'), await keys('session')];
+        assert.deepEqual(stored, [['seed'], []]);
+        const home = await context.newPage();
+        await home.goto(`chrome-extension://${new URL(worker.url()).host}/index.html`);
+        await home.getByText('Tu cartera está lista').waitFor();
+        await lookWallet(home, 'cartera-inicio');
+        await home.close();
+
+        await env.restartApi();
+        await check(csv, ANA);
+        await title('Empadronamiento confirmado');
+    });
+
+    step('si se cancela en la página y se confirma en la cartera, el certificado no se pierde', async () => {
+        await page.goto(`${SITE}/certificate`);
+        const wallet = await request('Omar Benali');
+        await button('Cancelar').click();
+        await button('Pedir certificado').waitFor();
+        await wallet.getByRole('button', { name: 'Confirmar' }).click();
+        await title('Tu certificado está descargado');
+    });
+
+    step('la cartera anterior pide actualizarse, sin llegar a emitir nada', async () => {
+        const [{ count }] = await env.query('SELECT count(*) FROM app_comun.certificate');
+        await previous.addInitScript('window.chrome ??= {}; window.comun = { receive: async () => "saved" }');
+        await previous.goto(`${SITE}/certificate`);
+        await previous.getByRole('heading', { name: 'Actualiza tu cartera' }).waitFor();
+        [page, previous] = [previous, page];
+        await look('pedir-actualizar');
+        await page.getByRole('link', { name: 'Actualizar la cartera' }).click();
+        await title('Instala la cartera');
+        await page.getByText('descarga antes su PDF').waitFor();
+        await look('instalar-anterior');
+        [page, previous] = [previous, page];
+        assert.deepEqual(await env.query('SELECT count(*) FROM app_comun.certificate'), [{ count }]);
+    });
+});
+
+describe('comprobar un certificado', () => {
+    let ana: string;
+    let omar: string;
+
+    step('está en preparación hasta que la red lo registra', async () => {
+        [ana, omar] = [(await issue(ANA)).csv, (await issue(OMAR)).csv];
+        await check(ana, ANA);
+        await title('En preparación');
+        await look('preparacion');
+        await env.restartApi();
+        await page.getByRole('button', { name: 'Volver a comprobar' }).click();
+        await title('Empadronamiento confirmado');
+    });
+
+    step('se confirma escribiendo el código y el DNI o NIE', async () => {
+        await page.goto(SITE);
+        await look('inicio');
+        await page.goto(`${SITE}/verify`);
+        await look('codigo');
+        await page.getByLabel('Código de verificación').fill(formatCsv(ana).toLowerCase());
+        await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+        await title('¿De quién es el certificado?');
+        await look('dni');
+        await page.getByLabel('DNI o NIE de la persona').fill('99999999A');
+        await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+        await page.getByText('La letra no corresponde').waitFor();
+        await look('dni-letra');
+        await page.getByLabel('DNI o NIE de la persona').fill('99.999.999-r');
+        await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+        await title('Empadronamiento confirmado');
+        await look('confirmado');
+        assert.doesNotMatch(await page.locator('main').innerText(), /Ana|García|Calle/);
+        await check(omar, OMAR);
+        await title('Empadronamiento confirmado');
+    });
+
+    step('se sabe si lleva más de 3 años, sin ver desde cuándo', async () => {
+        const answer = (text: string) => page.getByRole('heading', { name: text }).waitFor({ timeout: 60_000 });
+        await check(omar, OMAR);
+        await page.getByRole('button', { name: 'Comprobarlo' }).click();
+        await answer('No consta que lleve más de 3 años');
+        await look('residencia-no-consta');
+
+        await check(ana, ANA);
+        await page.route('**/residence', (route) => route.fulfill({ status: 503, json: {} }));
+        await page.getByRole('button', { name: 'Comprobarlo' }).click();
+        await answer('No se puede comprobar ahora');
+        await look('residencia-sin-respuesta');
+        await page.unroute('**/residence');
+        // Sin el generador, que tarda en compilarse, no hay nada más que probar.
+        if (!process.env.COMUN_PROVER) return;
+
+        // Un «sí» del servidor no basta: la prueba la comprueba este navegador.
+        const again = page.getByRole('button', { name: 'Volver a comprobar' });
+        await page.route('**/residence', async (route) => {
+            const response = await route.fetch();
+            const body = await response.body();
+            body[body.length >> 1] ^= 1;
+            await route.fulfill({ response, body });
+        });
+        await again.click();
+        await answer('Preparando la respuesta…');
+        await look('residencia-esperando');
+        await answer('No se puede comprobar ahora');
+        await page.unroute('**/residence');
+        await again.click();
+        await answer('Sí, lleva más de 3 años');
+        await look('residencia-si');
+        assert.doesNotMatch(await page.locator('main').innerText(), /201\d/);
+    });
+
+    step('no coincide con el DNI de otra persona, ni si alguien cambia los datos', async () => {
+        await check(ana, OMAR);
+        await title('No coincide');
+        await look('no-coincide');
+        await page.route('**/disclosure', async (route) => {
+            const response = await route.fetch();
+            await route.fulfill({ response, body: (await response.text()).replace('Madrid', 'Getafe') });
+        });
+        await check(ana, ANA);
+        await page.getByText('No te fíes de este certificado').waitFor();
+        await look('alterado');
+        await page.unroute('**/disclosure');
+        await page.route('**/disclosure', (route) => route.fulfill({ status: 429, json: {} }));
+        await check(ana, ANA);
+        await title('Demasiados intentos');
+        await look('bloqueado');
+        await page.unroute('**/disclosure');
+    });
+
+    step('sin red, no se puede comprobar ahora', async () => {
+        await check(ana, ANA);
+        await title('Empadronamiento confirmado');
+        await page.goto('about:blank');
+        await page.goto(`${SITE}/verify#${ana}`);
+        await page.getByLabel('DNI o NIE de la persona').fill(ANA);
+        await env.stopChain();
+        await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+        await title('No se puede comprobar ahora');
+        await look('sin-red');
+        await env.startChain();
+        await page.getByRole('button', { name: 'Volver a comprobar' }).click();
+        await title('Empadronamiento confirmado');
+    });
+
+    step('tras cambiar la clave del organismo se siguen comprobando los de antes', async () => {
+        await env.admin('marta', `/organisms/${ISSUER}/key`, {});
+        await check(ana, ANA);
+        await title('Empadronamiento confirmado');
+    });
+
+    step('la administración lo revoca con su código, y deja de valer', async () => {
+        await enter('marta', '/certificates');
+        const search = async (code: string) => {
+            await page.getByLabel('Código de verificación').fill(code);
+            await page.getByRole('button', { name: 'Buscar' }).click();
+        };
+        await search('nada');
+        await page.getByText('Ese código no está completo').waitFor();
+        await search(`${omar.slice(0, -1)}${omar.endsWith('0') ? '1' : '0'}`);
+        await page.getByText(/no está completo|No está en el registro/).waitFor();
+        await search(omar);
+        await page.getByText('Vigente').waitFor();
+        await look('admin-vigente');
+        await page.getByRole('button', { name: 'Revocar certificado' }).click();
+        await look('admin-revocar');
+        await page.getByRole('dialog').getByRole('button', { name: 'Revocar' }).click();
+        await page.getByText('Revocado el').waitFor();
+        await look('admin-revocado');
+        assert.equal(await page.getByRole('button', { name: 'Revocar certificado' }).count(), 0);
+        await page.goto(`${SITE}/verify#${omar}`);
+        await title('Revocado o caducado');
+        await check(ana, ANA);
+        await title('Empadronamiento confirmado');
+    });
+
+    step('quien no administra el registro no puede revocar', async () => {
+        await enter('lucia', '/certificates');
+        await page.getByText('Solo pueden entrar los administradores').waitFor();
+        const path = `/certificates/${documentIdOf(ana)}/revocation`;
+        await assert.rejects(env.admin('lucia', path, {}), /403/);
+    });
+
+    step('deja de valer cuando caduca', async () => {
+        await env.forward(100);
+        await page.goto('about:blank');
+        await page.goto(`${SITE}/verify#${ana}`);
+        await title('Revocado o caducado');
+        await look('caducado');
+    });
+
+    step('en la red no hay nada personal', async () => {
+        const blocks = Number(await env.rpc('eth_blockNumber'));
+        const written: string[] = [];
+        for (let number = 0; number <= blocks; number++) {
+            const block = await env.rpc('eth_getBlockByNumber', [`0x${number.toString(16)}`, true]);
+            written.push(...(block as { transactions: { input: string }[] }).transactions.map(({ input }) => input));
+        }
+        const chain = written.join('\n');
+        const has = (text: string) => chain.includes(Buffer.from(text).toString('hex'));
+        assert.ok(has(documentIdOf(ana)), 'the certificate should be there');
+        const stored = await env.query("SELECT fields, encode(root, 'hex') AS root FROM app_comun.certificate");
+        for (const { fields, root } of stored) {
+            assert.ok(chain.includes(root));
+            const data = (fields as { key: string; value: string; salt: string }[]).map((field) => ({
+                ...field,
+                salt: new Uint8Array(Buffer.from(field.salt, 'base64')),
+            }));
+            // Los caminos de todos los datos pasan por todas las hojas y los nodos.
+            const hashes = disclose(
+                data,
+                data.map(({ key }) => key),
+            ).flatMap(({ path }) => path);
+            for (const hash of hashes) assert.ok(!chain.includes(Buffer.from(hash).toString('hex')), 'a partial hash');
+            for (const { key, value, salt } of data) {
+                // Son cortos o públicos: el municipio está en el nombre del organismo, y las fechas, en otros datos.
+                if (['name', 'address', 'dni_code', 'holder_key'].includes(key)) assert.ok(!has(value), key);
+                assert.ok(!chain.includes(Buffer.from(salt).toString('hex')), `${key} salt`);
+            }
+        }
+        for (const secret of [ana, omar, ANA, OMAR]) assert.ok(!has(secret));
+    });
+
+    step('ni el DNI ni el código salen del navegador, ni quedan en el servidor', () => {
+        const all = [...sent, env.log('api'), env.log('web')].join('\n');
+        for (const secret of [ANA, OMAR, ana, omar, formatCsv(ana), '99999999', 'García']) {
+            // El # se queda en el navegador: Playwright lo enseña en la dirección de la página, y no se envía.
+            assert.ok(!all.replace(/#\S*/g, '').includes(secret), 'a secret left the browser');
+        }
+        assert.deepEqual(errors, []);
+    });
+});

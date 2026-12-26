@@ -1,0 +1,29 @@
+# Aceptación de la primera entrega
+
+Cada criterio del [plan](plan-piloto.md#criterios-de-aceptación) y lo que lo comprueba. «Navegador» es
+`e2e/acceptance.test.ts` (`pnpm e2e`), con personas ficticias y una red que solo existe mientras dura.
+
+| Criterio | Dónde se comprueba |
+|---|---|
+| Ana pide el certificado en la wallet y lo recibe con su CSV y su QR | Navegador: «la cartera confirma, la página descarga el PDF…» |
+| Ana no ve referencias a claves, firmas o blockchain | Navegador: se buscan esas palabras en la cartera y en cada pantalla de la petición |
+| Con el CSV y el DNI, un tercero comprueba «empadronada en Madrid» sin recibir el PDF, el nombre ni la dirección | Navegador: «se confirma escribiendo el código…». `tests/issuer.test.ts`: el servidor solo da el municipio y el código del DNI |
+| Funciona igual con un NIE | Navegador: el mismo paso, con Omar |
+| El CSV de Ana con otro DNI devuelve «no coincide» | Navegador: «no coincide con el DNI de otra persona…» |
+| Un certificado revocado o caducado se muestra como tal | Navegador: «la administración lo revoca…» y «deja de valer cuando caduca» |
+| Con la red apagada, «no se puede comprobar ahora» | Navegador: «sin red…» |
+| Un dato alterado, o de otro documento, se rechaza | Navegador: otro municipio. `packages/core/tests/trust.test.ts`: datos y documentos ajenos |
+| El NFT no se puede transferir y solo su emisor puede revocarlo | `DocumentRegistry.t.sol`: `test_CannotBeTransferred` y `test_OnlyTheIssuerRevokes` |
+| En la cadena no hay nada personal, solo la raíz | Navegador: «en la red no hay nada personal» busca nombres, DNI, NIE, CSV, sales y hashes en todas las transacciones |
+| Cualquiera consulta los organismos y sus claves sin registrarse | Navegador: «enseña los organismos…» |
+| Se rechaza un documento de un organismo sin certificado, o con una clave dada de baja antes | `packages/core/tests/trust.test.ts` y `DocumentRegistry.t.sol`: `test_RevokedKeyStopsNewDocumentsButKeepsOldOnes` |
+| Tras cambiar la clave de un organismo, sus documentos anteriores se siguen verificando | Navegador: «tras cambiar la clave…» |
+| Las huellas del registrador y de la primera entidad coinciden con las publicadas fuera de la red | Navegador: «enseña los organismos…», contra `published.json`. En la red en marcha, `pnpm network:check` |
+| Con el CSV de un anuncio, cualquiera lo ve completo y comprueba su firma sin DNI | Navegador: «un anuncio se ve entero…» |
+| Solo el boletín puede crear NFT públicos | `DocumentRegistry.t.sol`: `test_OnlyTheBulletinPublishes` |
+| Una entidad no puede añadirse ni añadir a otra | `TrustRegistry.t.sol`: `test_ListChangesOnlyWithTwoSigners`, `test_NobodySkipsTheTwoSigners` y `test_AuthorityOnlyTouchesItsOrganisms` |
+
+Además, en el navegador se comprueba «más de 3 años» con una prueba STARK real y otra alterada, que se rechaza; que ni el DNI ni
+el código salen del navegador ni quedan en los registros, y que nada se sale de la pantalla a 360 px.
+
+**A mano, en PRE:** el flujo completo en un móvil para comprobar, y el tiempo que tarda allí la respuesta de «más de 3 años».

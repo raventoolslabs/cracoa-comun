@@ -9,5 +9,5 @@
         "types": ["node"],
         "noEmit": true
     },
-    "include": ["src", "tests", "packages/core/tests", "network", "contracts/abi.ts"]
+    "include": ["src", "tests", "e2e", "packages/core/tests", "network", "contracts/abi.ts"]
 }

@@ -78,7 +78,9 @@ export default function CertificatesPage() {
                     <dl className="divide-y divide-line-soft px-[18px] py-1 text-sm">
                         <Row
                             label="Emitido por"
-                            value={registry.organisms.find(({ code }) => code === found.organism)?.name ?? found.organism}
+                            value={
+                                registry.organisms.find(({ code }) => code === found.organism)?.name ?? found.organism
+                            }
                         />
                         <Row label="Emitido el" value={dayOf(found.registeredAt)} />
                         {/* Caduca al empezar un día: el último que vale es el anterior. */}

@@ -30,7 +30,8 @@ de Cracoa con `@raventoolslabs/cracoa-app-kit`.
 
 ## Comprobar
 
-`pnpm check`: lint, tipos, tests del backend (`node:test`) y tipos de la web. `pnpm build` compila las dos partes.
+`pnpm check`: lint, tipos, tests del backend (`node:test`) y tipos de la web. `pnpm build` compila las dos partes. `pnpm e2e`,
+la aceptación en un navegador, con una red y una base desechables.
 
 ## Cracoa Común
 
