@@ -15,12 +15,12 @@ const supportsExtensions = () => 'chrome' in window && !/Mobi|Android/.test(navi
 const reload = () => window.location.reload();
 
 export function WalletInstall() {
-    const installed = useWallet(false);
+    const wallet = useWallet('missing');
     const supported = useSyncExternalStore(subscribe, supportsExtensions, () => true);
     // Para actualizarla hacen falta las instrucciones.
     const [again, setAgain] = useState(false);
 
-    if (installed && !again) {
+    if (wallet === 'ready' && !again) {
         return (
             <Outcome
                 tone="brand"
@@ -56,8 +56,8 @@ export function WalletInstall() {
         <>
             <h1 className="text-[30px] leading-[1.12] font-semibold text-balance sm:text-[38px]">Instala la cartera</h1>
             <p className="mt-3.5 max-w-[620px] text-base leading-relaxed text-ink-soft sm:text-[17px]">
-                Es una extensión del navegador donde se guardan tus certificados. Necesitas un ordenador con Chrome, Edge
-                u otro navegador basado en Chromium.
+                Es una extensión del navegador que guarda tu identidad y te pide confirmar cada certificado. Necesitas un
+                ordenador con Chrome, Edge u otro navegador basado en Chromium.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <ButtonLink variant="primary" href={FILE} download className="h-11 w-full sm:w-auto sm:px-6">
@@ -111,7 +111,9 @@ export function WalletInstall() {
                 <h2 className="mt-5 text-base font-semibold text-ink">Para actualizarla</h2>
                 <p className="mt-1.5">
                     No se actualiza sola. Descárgala otra vez, sustituye el contenido de la carpeta y pulsa el botón de
-                    recargar de la cartera en la página de extensiones. Tus certificados se conservan.
+                    recargar de la cartera en la página de extensiones. Tu identidad se conserva.
+                    {wallet === 'outdated' &&
+                        ' La nueva ya no enseña los certificados que guardaste: descarga antes su PDF desde la cartera.'}
                 </p>
             </div>
         </>

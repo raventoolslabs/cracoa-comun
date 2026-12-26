@@ -48,6 +48,10 @@ export interface Chain {
         account: Hex,
         entries: { documentId: string; capturedOn: number; expiresAt: Date; root: Uint8Array }[],
     ): Promise<void>;
+    /** Quién emitió un documento y de qué tipo es, o null si no está. */
+    documentOwner(documentId: string): Promise<{ organism: string; documentType: number } | null>;
+    /** Con la cuenta de quien lo emitió. No se puede deshacer. */
+    revokeDocument(account: Hex, documentId: string): Promise<void>;
     /** Cuándo se registró un documento, o null si no está. */
     registeredAt(documentId: string): Promise<Date | null>;
 }

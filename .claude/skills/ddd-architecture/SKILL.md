@@ -85,7 +85,7 @@ identificador ENI (`csv`). **Sin E/S**: ni red, ni disco, ni `node:` que no exis
 - Todo dato es de una organización de Cracoa: cada tabla lleva `organization` y cada consulta filtra por ella. Los ids
   de Cracoa se guardan sin clave foránea.
 - Esquema `app_comun`, con su propio rol. `init.sql` corre en cada arranque: todo idempotente (`IF NOT EXISTS`).
-- Lo que es de una persona (padrón ficticio, certificados emitidos) se queda en la base o en la wallet, nunca en la
+- Lo que es de una persona (padrón ficticio, certificados emitidos) se queda en la base, nunca en la
   cadena ni en un log.
 
 ## 4. Nombres e imports

@@ -20,7 +20,7 @@ El boletín y el empadronamiento son los dos primeros casos, elegidos para demos
 
 El piloto demostrará que un organismo puede emitir un certificado firmado con ML-DSA-65 y que cualquiera puede comprobar un dato suyo con el CSV (Código Seguro de Verificación) y el DNI o NIE, sin ver el documento. El primer caso es «empadronada en Madrid». Es un proyecto experimental para la administración pública, con colaboración privada.
 
-- **La wallet pide y guarda el certificado.** Lo firma el organismo, nunca la persona titular.
+- **La wallet confirma la petición y no guarda el certificado.** Solo tiene la identidad de la persona; el PDF se descarga. Lo firma el organismo, nunca la persona titular.
 - **El CSV confirma un dato sin enseñar el documento.** La divulgación selectiva muestra solo el dato pedido. Para condiciones, como «más de 3 años empadronada», se explora una prueba STARK ligera.
 - **La blockchain deja constancia.** Cada documento tiene un NFT institucional, no transferible, con metadatos del ENI y sin datos personales.
 - **La autoridad emisora es simulada.** Actuamos como si fuéramos un organismo y un prestador certificado, dentro de un laboratorio y sin validez legal.
@@ -35,7 +35,7 @@ Una sola red propia, basada en Besu, con lectura pública y escritura autorizada
 
 + Login falso · Cl@ve de pruebas, después
 + Conector · Valida la identidad recibida
-+ Wallet (highlighted) · Pide y guarda el certificado · Comparte el CSV o el QR
++ Wallet (highlighted) · Guarda la identidad · Confirma la petición
 + Servicios del piloto (highlighted) · Organismo emisor simulado · Firma ML-DSA-65
 + Verificador web · CSV y DNI o NIE · Muestra solo el dato pedido
 + Red propia sobre Besu, de lectura pública · Emisores de confianza · NFT institucional por documento, con metadatos ENI

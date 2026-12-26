@@ -39,6 +39,9 @@ const CALL_GAS = '0x1c9c380';
 export const trustRegistry = { address: TRUST_REGISTRY, abi: trustRegistryAbi } as const;
 export const documentRegistry = { address: DOCUMENT_REGISTRY, abi: documentRegistryAbi } as const;
 
+// El token es el propio identificador (DocumentRegistry.tokenIdOf).
+const tokenIdOf = (documentId: string): bigint => BigInt(stringToHex(documentId));
+
 type Contract = typeof trustRegistry | typeof documentRegistry;
 type WriteName<C extends Contract> = ContractFunctionName<C['abi'], 'nonpayable'>;
 
@@ -404,14 +407,26 @@ export class BesuAdapter implements Chain {
         ]);
     }
 
-    registeredAt(documentId: string): Promise<Date | null> {
+    async registeredAt(documentId: string): Promise<Date | null> {
+        const document = await this.findDocument(documentId);
+        return document && dateOf(document.registeredAt);
+    }
+
+    async documentOwner(documentId: string): Promise<{ organism: string; documentType: number } | null> {
+        const document = await this.findDocument(documentId);
+        return document && { organism: hexToString(document.organism), documentType: document.documentType };
+    }
+
+    async revokeDocument(account: Hex, documentId: string): Promise<void> {
+        await this.write(account, documentRegistry, 'revoke', [tokenIdOf(documentId)]);
+    }
+
+    private findDocument(documentId: string) {
         return this.reach(async () => {
-            // El token es el propio identificador (DocumentRegistry.tokenIdOf).
-            const args = [BigInt(stringToHex(documentId))] as const;
+            const args = [tokenIdOf(documentId)] as const;
             const status = await this.client.readContract({ ...documentRegistry, functionName: 'statusOf', args });
             if (status === 0) return null;
-            const document = await this.client.readContract({ ...documentRegistry, functionName: 'getDocument', args });
-            return dateOf(document.registeredAt);
+            return this.client.readContract({ ...documentRegistry, functionName: 'getDocument', args });
         });
     }
 

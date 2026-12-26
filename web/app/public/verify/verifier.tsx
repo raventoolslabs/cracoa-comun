@@ -2,10 +2,11 @@
 
 import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { parseCsv } from '@comun/core/csv';
-import { Alert, Badge, Button, ButtonLink, Heading } from '@comun/ui/components';
+import { Alert, Badge, Button, ButtonLink, Field, Heading } from '@comun/ui/components';
 import { day, shortName } from '../../../lib/format';
 import { type Verification, verifyAnnouncement } from '../../../lib/verify-announcement';
 import { Outcome } from '../outcome';
+import { CertificateCheck } from './certificate';
 import { Checks } from './checks';
 import { Paper } from './paper';
 
@@ -39,34 +40,23 @@ function CodeForm({ initial }: { initial: string }) {
     return (
         <>
             <h1 className="text-[30px] leading-[1.12] font-semibold text-balance sm:text-[38px]">
-                Comprueba un anuncio
+                Comprueba un documento
             </h1>
             <p className="mt-3.5 max-w-[620px] text-base leading-relaxed text-ink-soft sm:text-[17px]">
-                Escribe su código de verificación. Verás el documento completo y si es auténtico.
+                Escribe su código de verificación. Sirve para los certificados y para los anuncios del boletín.
             </p>
 
             <form onSubmit={submit} className="mt-8 flex max-w-[620px] flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                    <label htmlFor="csv" className="text-sm font-medium">
-                        Código de verificación
-                    </label>
-                    <input
-                        id="csv"
-                        name="csv"
-                        defaultValue={initial}
-                        placeholder="7K4Q-M2XH-9TRB-…"
-                        autoComplete="off"
-                        autoCapitalize="characters"
-                        spellCheck={false}
-                        maxLength={60}
-                        aria-describedby="csv-hint"
-                        aria-invalid={error}
-                        className="h-12 w-full rounded-[10px] border border-line bg-canvas px-3 font-mono text-base text-ink placeholder:text-ink-mute focus:border-brand focus:outline-none"
-                    />
-                    <span id="csv-hint" className="text-[13px] leading-normal text-ink-mute">
-                        Está al pie del documento: 28 letras y números. Los guiones y las mayúsculas dan igual.
-                    </span>
-                </div>
+                <Field
+                    code
+                    label="Código de verificación"
+                    name="csv"
+                    defaultValue={initial}
+                    placeholder="7K4Q-M2XH-9TRB-…"
+                    maxLength={60}
+                    aria-invalid={error}
+                    hint="Está al pie del documento: 28 letras y números. Los guiones y las mayúsculas dan igual."
+                />
                 {error && <Alert>Ese código no está completo o tiene algún carácter que no se usa. Revísalo.</Alert>}
                 <div>
                     <Button type="submit" variant="primary" className="w-full sm:w-auto">
@@ -79,7 +69,7 @@ function CodeForm({ initial }: { initial: string }) {
                 <h2 className="font-semibold tracking-tight">¿Has llegado con un QR?</h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-mute">
                     Mira que la dirección de esta página sea la que está escrita en el documento. Una web falsa podría
-                    decir siempre «auténtico».
+                    decir siempre que es válido.
                 </p>
             </div>
         </>
@@ -108,11 +98,12 @@ function Result({ csv }: { csv: string }) {
     if (!result) {
         return (
             <p role="status" className="text-base text-ink-soft">
-                Comprobando el anuncio…
+                Comprobando el código…
             </p>
         );
     }
     if (result.status === 'authentic') return <Authentic csv={csv} result={result} />;
+    if (result.status === 'other') return <CertificateCheck csv={csv} onChangeCode={another} />;
 
     const retry = () => {
         setResult(null);
@@ -153,28 +144,36 @@ function Authentic({ csv, result }: { csv: string; result: Extract<Verification,
 }
 
 const MISMATCH = {
-    unknown: 'Ningún anuncio tiene ese código. Revísalo: es fácil confundir una letra.',
     content: 'El documento que da el boletín no es el que se registró con ese código. No te fíes de él.',
     signature: 'El documento no lleva una firma válida del organismo que lo publicó. No te fíes de él.',
     issuer: 'Ninguna entidad aceptada responde de la clave de quien lo firmó. No te fíes de él.',
 };
 
-function Other({ result, retry }: { result: Exclude<Verification, { status: 'authentic' }>; retry: () => void }) {
+function Other({
+    result,
+    retry,
+}: {
+    result: Exclude<Verification, { status: 'authentic' | 'other' }>;
+    retry: () => void;
+}) {
+    const isCertificate = result.status === 'revoked' && result.certificate;
     const again = <Button onClick={retry}>Volver a comprobar</Button>;
     const view = {
         mismatch: {
-            tone: result.status === 'mismatch' && result.failure ? ('danger' as const) : ('neutral' as const),
+            tone: 'danger' as const,
             icon: 'cross' as const,
             title: 'No coincide',
-            text: MISMATCH[(result.status === 'mismatch' && result.failure) || 'unknown'],
-            action: <Button onClick={another}>Volver a escribirlo</Button>,
+            text: result.status === 'mismatch' ? MISMATCH[result.failure] : '',
+            action: <Button onClick={another}>Comprobar otro</Button>,
         },
         revoked: {
             tone: 'danger' as const,
             icon: 'ban' as const,
             title: 'Revocado o caducado',
-            text: 'Este anuncio ya no es válido.',
-            action: <ButtonLink href="/comun/public/bulletin">Ver el boletín</ButtonLink>,
+            text: isCertificate
+                ? 'Este certificado ya no es válido. Pide uno nuevo a la persona.'
+                : 'Este documento ya no es válido.',
+            action: <Button onClick={another}>Comprobar otro</Button>,
         },
         preparing: {
             tone: 'neutral' as const,
@@ -183,18 +182,11 @@ function Other({ result, retry }: { result: Exclude<Verification, { status: 'aut
             text: 'El anuncio existe, pero su registro en la red aún no está listo. Suele tardar menos de un minuto.',
             action: again,
         },
-        certificate: {
-            tone: 'neutral' as const,
-            icon: 'clock' as const,
-            title: 'Es un certificado',
-            text: 'Pronto podrás comprobarlo aquí, con el DNI o NIE de la persona. Por ahora solo se comprueban anuncios.',
-            action: <Button onClick={another}>Comprobar otro</Button>,
-        },
         unavailable: {
             tone: 'warning' as const,
             icon: 'offline' as const,
             title: 'No se puede comprobar ahora',
-            text: 'El registro o el boletín no responden. Eso no significa que el anuncio no sea válido.',
+            text: 'El registro o el boletín no responden. Eso no significa que el documento no sea válido.',
             action: again,
         },
     }[result.status];
