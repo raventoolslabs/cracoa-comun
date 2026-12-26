@@ -1,9 +1,10 @@
 # Fase 0 (COMUN-1): «empadronada desde antes de esta fecha» con una prueba STARK nativa de RISC Zero.
 [workspace]
 resolver = "2"
-members = ["tree", "host", "methods", "prover"]
-# Se compila para wasm32: fuera, para que no unifique features con el host.
-exclude = ["verify-wasm"]
+members = ["tree", "host", "methods"]
+# Aparte: verify-wasm se compila para wasm32, y prover en la imagen de comun-api, donde tarda minutos y conviene que no
+# dependa de lo demás.
+exclude = ["verify-wasm", "prover"]
 
 # La guest y los tests tardan mucho más sin optimizar.
 [profile.dev]

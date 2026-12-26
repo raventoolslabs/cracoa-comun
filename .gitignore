@@ -8,6 +8,7 @@ web/next-env.d.ts
 stark/target
 graphify-out/
 stark/verify-wasm/target
+stark/prover/target
 stark/verify-wasm/pkg
 network/data
 network/.env
