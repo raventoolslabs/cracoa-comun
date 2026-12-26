@@ -62,6 +62,7 @@ const chain = {
     },
     reject: async (id: number) => void calls.push(['reject', id]),
     addOrganism: async (...args: unknown[]) => void calls.push(['addOrganism', ...args]),
+    setOrganismKey: async (...args: unknown[]) => void calls.push(['setOrganismKey', ...args]),
     revokeOrganismKey: async (...args: unknown[]) => void calls.push(['revokeOrganismKey', ...args]),
     removeOrganism: async (...args: unknown[]) => void calls.push(['removeOrganism', ...args]),
     documentOwner: async (id: string) =>
@@ -228,6 +229,32 @@ describe('organisms', () => {
 
         custody = [REGISTRAR];
         assert.match(await errorOf(await request('marta', 'POST', '/organisms', organism)), /no puede certificar/);
+    });
+
+    it('adds one that only puts the date on signatures, and keeps that with a new key', async () => {
+        const tsa = { code: 'PRB000006', name: 'Sellado de Tiempo (simulado)', authority: ONE.code };
+        assert.equal((await request('marta', 'POST', '/organisms', { ...tsa, role: 'timestamper' })).status, 201);
+        const added = calls[0][2] as { documentTypes: bigint; certificate: Uint8Array };
+        assert.equal(added.documentTypes, 0n);
+        assert.equal(readCertificate(added.certificate)?.isTimestamper, true);
+
+        const [first] = registry.organisms;
+        registry.organisms.push({ ...first, ...tsa, documentTypes: 0n, keys: [keyOf(added.certificate)] });
+        const { organisms } = await (await request('marta', 'GET', '')).json();
+        assert.deepEqual(
+            organisms.map(({ timestamps }: { timestamps: boolean }) => timestamps),
+            [false, true],
+        );
+        for (const [code, isTimestamper] of [
+            [tsa.code, true],
+            [REGISTRAR.code, false],
+        ] as const) {
+            calls = [];
+            assert.equal((await request('marta', 'POST', `/organisms/${code}/key`)).status, 204);
+            assert.equal(readCertificate(calls[0][3] as Uint8Array)?.isTimestamper, isTimestamper);
+        }
+        const other = { ...tsa, code: 'PRB000011', role: 'other' };
+        assert.equal((await request('marta', 'POST', '/organisms', other)).status, 400);
     });
 
     it('revokes from a day in Spain, never a future one', async () => {

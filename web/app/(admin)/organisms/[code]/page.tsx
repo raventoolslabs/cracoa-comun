@@ -39,7 +39,7 @@ export default function OrganismPage() {
         );
     }
 
-    const { name, keys, removedAt, issues, documents, essential } = organism;
+    const { name, keys, removedAt, issues, timestamps, documents, essential } = organism;
     const authority = registry.authorities.find((entry) => entry.code === organism.authority);
     const current = keys.at(-1)!;
     const close = () => setDialog(null);
@@ -57,8 +57,14 @@ export default function OrganismPage() {
                     {removedAt ? `De baja el ${day(removedAt)}` : current.validUntil ? 'Sin clave válida' : 'En vigor'}
                 </Fact>
                 <Fact label="Certificado por">{shortName(authority?.name ?? organism.authority)}</Fact>
-                <Fact label="Puede emitir">{issues.map((type) => TYPES[type]).join(' y ') || 'Nada'}</Fact>
-                <Fact label="Documentos">{documents}</Fact>
+                {timestamps ? (
+                    <Fact label="Qué hace">Pone la fecha a las firmas</Fact>
+                ) : (
+                    <>
+                        <Fact label="Puede emitir">{issues.map((type) => TYPES[type]).join(' y ') || 'Nada'}</Fact>
+                        <Fact label="Documentos">{documents}</Fact>
+                    </>
+                )}
             </dl>
 
             <section className="max-w-[784px]">
@@ -111,8 +117,12 @@ export default function OrganismPage() {
             >
                 <p>
                     {current.validUntil
-                        ? 'Con ella podrá volver a emitir documentos. La revocada sigue revocada.'
-                        : 'Se crea una clave nueva y se cierra la actual. Los documentos ya emitidos se seguirán comprobando.'}
+                        ? `Con ella podrá volver a ${timestamps ? 'poner fechas' : 'emitir documentos'}. La revocada sigue revocada.`
+                        : `Se crea una clave nueva y se cierra la actual. ${
+                              timestamps
+                                  ? 'Las firmas que ya tienen fecha se seguirán comprobando.'
+                                  : 'Los documentos ya emitidos se seguirán comprobando.'
+                          }`}
                 </p>
             </ActionDialog>
 
@@ -133,7 +143,11 @@ export default function OrganismPage() {
                     min={isoDay(current.validFrom)}
                     max={isoDay(new Date())}
                     defaultValue={isoDay(new Date())}
-                    hint="Los documentos registrados antes siguen siendo válidos. Los posteriores se rechazarán."
+                    hint={
+                        timestamps
+                            ? 'Las firmas con fecha anterior siguen siendo válidas. Las posteriores se rechazarán.'
+                            : 'Los documentos registrados antes siguen siendo válidos. Los posteriores se rechazarán.'
+                    }
                 />
             </ActionDialog>
 
@@ -146,8 +160,11 @@ export default function OrganismPage() {
                 onSubmit={() => remove(path)}
             >
                 <p>
-                    {shortName(name)} no podrá emitir más documentos. Los ya emitidos se seguirán comprobando. No se
-                    puede deshacer.
+                    {shortName(name)}{' '}
+                    {timestamps
+                        ? 'no podrá poner la fecha a más firmas. Las que ya la tienen se seguirán comprobando.'
+                        : 'no podrá emitir más documentos. Los ya emitidos se seguirán comprobando.'}{' '}
+                    No se puede deshacer.
                 </p>
             </ActionDialog>
         </>

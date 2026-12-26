@@ -22,6 +22,7 @@ export interface Config {
     adminOrganization: string;
     publicUrl: string | null;
     issuer: string | null;
+    tsa: string | null;
     clave: ClaveConfig | null;
     proverPath: string | null;
 }
@@ -33,12 +34,15 @@ const loadClave = (): ClaveConfig | null => {
     return { url, provider, credentialsPath, gatewayCertificatePath };
 };
 
+const organismCode = (name: string): string | null => {
+    const code = process.env[name]?.trim() || null;
+    if (code && !/^[A-Z0-9]{9}$/.test(code)) throw new Error(`${name} must be a 9 character organism code`);
+    return code;
+};
+
 export const loadConfig = (): Config => {
     const appSecret = required('CRACOA_APP_SECRET');
     if (appSecret.length < 32) throw new Error('CRACOA_APP_SECRET must be at least 32 characters');
-
-    const issuer = process.env.COMUN_ISSUER?.trim() || null;
-    if (issuer && !/^[A-Z0-9]{9}$/.test(issuer)) throw new Error('COMUN_ISSUER must be a 9 character organism code');
 
     return {
         port: Number(process.env.PORT || 6303),
@@ -52,7 +56,9 @@ export const loadConfig = (): Config => {
         // Queda escrita para siempre en los anuncios y en la red: sin ella no se publica ninguno.
         publicUrl: process.env.COMUN_PUBLIC_URL?.trim() || null,
         // El organismo que emite los certificados. Sin él no se emite ninguno.
-        issuer,
+        issuer: organismCode('COMUN_ISSUER'),
+        // El organismo que pone la fecha a las firmas. Sin él no se firma ningún documento.
+        tsa: organismCode('COMUN_TSA'),
         clave: loadClave(),
         // El ejecutable de stark/prover, que ya va en la imagen. Sin él no se comprueban los 3 años en el padrón.
         proverPath: process.env.COMUN_PROVER?.trim() || null,

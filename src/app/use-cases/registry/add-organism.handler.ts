@@ -10,7 +10,13 @@ export class AddOrganismHandler {
         private readonly keys: KeyStore,
     ) {}
 
-    async execute(request: { code: string; name: string; authority: string }): Promise<void> {
+    async execute(request: {
+        code: string;
+        name: string;
+        authority: string;
+        /** Emite certificados o pone la fecha a las firmas. */
+        role: 'issuer' | 'timestamper';
+    }): Promise<void> {
         const { code } = request;
         const name = request.name.trim();
         const problem = holderProblem({ code, name });
@@ -24,8 +30,10 @@ export class AddOrganismHandler {
         if (!authority) throw new ValidationError('Elige la entidad que lo certifica.');
 
         const account = await freeAccount(registry, this.chain, this.keys);
-        const certificate = await certifyNewKey({ code, name }, authority, this.keys);
-        const organism = { code, name, account, documentTypes: CERTIFICATES, certificate };
+        const isTimestamper = request.role === 'timestamper';
+        const certificate = await certifyNewKey({ code, name }, authority, this.keys, isTimestamper);
+        // Quien pone la fecha no registra documentos: el contrato no se lo permite con 0.
+        const organism = { code, name, account, documentTypes: isTimestamper ? 0n : CERTIFICATES, certificate };
         await this.chain.addOrganism(authority.account, organism);
     }
 }

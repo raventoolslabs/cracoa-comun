@@ -24,6 +24,8 @@ const typesOf = ({ documentTypes }: Organism): string => {
     const known = TYPES.filter(({ bit }) => documentTypes & (1n << bit)).map(({ name }) => name);
     return known.join(' y ') || 'documentos';
 };
+const isTimestamper = ({ keys }: Organism): boolean =>
+    keys.length > 0 && readCertificate(hexToBytes(keys.at(-1)!.certificate))?.isTimestamper === true;
 const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 export function Registry() {
@@ -49,39 +51,68 @@ export function Registry() {
 
     const { registrar, authorities } = registry;
     const organisms = registry.organisms.filter(({ code }) => code !== registrar.code);
+    const timestampers = organisms.filter(isTimestamper);
     const now = BigInt(Math.floor(Date.now() / 1000));
     const authorityOf = ({ authority }: Organism) => authorities.find(({ code }) => code === textOf(authority));
 
     return (
         <>
             <Section title="Organismos que emiten">
-                {organisms.map((organism) => {
-                    const authority = authorityOf(organism);
-                    const { code, name, keys, addedAt, removedAt } = organism;
-                    const types = typesOf(organism);
-                    const verb = types === 'anuncios' ? ['publica', 'publicó'] : ['emite', 'emitió'];
-                    const canIssue =
-                        authority?.removedAt === 0n && trustedOrganismKey(organism, authority, registrar, now);
-                    return (
-                        <Row
-                            key={code}
-                            name={name}
-                            detail={
-                                removedAt
-                                    ? `${code} · ${verb[1]} ${types} hasta el ${dayOf(removedAt)}`
-                                    : `${code} · ${verb[0]} ${types} desde el ${dayOf(addedAt)}`
-                            }
-                            state={removedAt ? 'De baja' : canIssue ? null : 'No puede emitir'}
-                            keys={keys}
-                        >
-                            <div className="grid gap-3.5 sm:grid-cols-2">
-                                <Field label="Certificado por">{authority ? shortName(authority.name) : '—'}</Field>
-                                <Field label="Puede emitir">{capitalize(types)}</Field>
-                            </div>
-                        </Row>
-                    );
-                })}
+                {organisms
+                    .filter((organism) => !isTimestamper(organism))
+                    .map((organism) => {
+                        const authority = authorityOf(organism);
+                        const { code, name, keys, addedAt, removedAt } = organism;
+                        const types = typesOf(organism);
+                        const verb = types === 'anuncios' ? ['publica', 'publicó'] : ['emite', 'emitió'];
+                        const canIssue =
+                            authority?.removedAt === 0n && trustedOrganismKey(organism, authority, registrar, now);
+                        return (
+                            <Row
+                                key={code}
+                                name={name}
+                                detail={
+                                    removedAt
+                                        ? `${code} · ${verb[1]} ${types} hasta el ${dayOf(removedAt)}`
+                                        : `${code} · ${verb[0]} ${types} desde el ${dayOf(addedAt)}`
+                                }
+                                state={removedAt ? 'De baja' : canIssue ? null : 'No puede emitir'}
+                                keys={keys}
+                            >
+                                <div className="grid gap-3.5 sm:grid-cols-2">
+                                    <Field label="Certificado por">{authority ? shortName(authority.name) : '—'}</Field>
+                                    <Field label="Puede emitir">{capitalize(types)}</Field>
+                                </div>
+                            </Row>
+                        );
+                    })}
             </Section>
+
+            {timestampers.length > 0 && (
+                <Section title="Servicio de fecha" text="Dice a qué hora se firmó un documento, sin verlo.">
+                    {timestampers.map((organism) => {
+                        const authority = authorityOf(organism);
+                        const { code, name, keys, addedAt, removedAt } = organism;
+                        const trusted =
+                            authority?.removedAt === 0n && trustedOrganismKey(organism, authority, registrar, now);
+                        return (
+                            <Row
+                                key={code}
+                                name={name}
+                                detail={
+                                    removedAt
+                                        ? `${code} · puso la fecha a las firmas hasta el ${dayOf(removedAt)}`
+                                        : `${code} · pone la fecha a las firmas desde el ${dayOf(addedAt)}`
+                                }
+                                state={removedAt ? 'De baja' : trusted ? null : 'Sin clave válida'}
+                                keys={keys}
+                            >
+                                <Field label="Certificado por">{authority ? shortName(authority.name) : '—'}</Field>
+                            </Row>
+                        );
+                    })}
+                </Section>
+            )}
 
             <Section
                 title="Entidades certificadoras"

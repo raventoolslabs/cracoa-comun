@@ -4,7 +4,7 @@ import type { ProposedChange, Registry, RegistryKey } from '../../../domain/enti
 import type { Chain, Hex } from '../../ports/chain.port.js';
 import type { KeyStore } from '../../ports/key-store.port.js';
 import type { ProposalRepository } from '../../ports/proposal.repository.js';
-import { bytesOf, signingKeysOf } from './certification.js';
+import { bytesOf, isTimestamper, signingKeysOf } from './certification.js';
 
 const CLOSURES = ['open', 'replaced', 'revoked', 'removed'] as const;
 
@@ -31,6 +31,7 @@ export const registryView = ({ registrar, bulletin, organisms, authorities }: Re
         addedAt: dateOf(addedAt),
         removedAt: dateOf(removedAt),
         issues: [8, 11].filter((type) => documentTypes & (1n << BigInt(type))),
+        timestamps: isTimestamper({ keys }),
         documents,
         // El registro no puede funcionar sin ellos.
         essential: code === registrar || code === bulletin,

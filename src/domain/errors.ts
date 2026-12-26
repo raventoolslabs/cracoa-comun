@@ -63,6 +63,14 @@ export class ProverUnavailableError extends Error {
     }
 }
 
+// No se puede poner la fecha a una firma: falta quien lo haga o no tiene una clave que valga.
+export class TimestampUnavailableError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'TimestampUnavailableError';
+    }
+}
+
 const REJECTIONS: Record<string, string> = {
     AlreadyRegistered: 'Ese código o esa cuenta ya están en el registro.',
     AlreadyRevoked: 'Ese certificado ya está revocado.',

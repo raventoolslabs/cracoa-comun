@@ -1,7 +1,8 @@
-import { hexToBytes } from '@noble/hashes/utils.js';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { type Disclosure, rootFromDisclosure } from './disclosure.js';
 import { AUTHORITY_CONTEXT, DOCUMENT_CONTEXT, ROOT_CONTEXT, verify } from './pqc.js';
+import { readTimestamp } from './timestamp.js';
 import { type CertificateInfo, isIssuedBy, readCertificate } from './x509.js';
 
 // Las comprobaciones que hace quien verifica, con lo que da la red. El contrato solo controla quién escribe: que las firmas
@@ -64,6 +65,24 @@ export const trustedOrganismKey = (
     const info = key && readFor(organism.code, key, at);
     const issuer = key && acceptedAuthorityKey(authority, registrar, key.validFrom);
     return info && issuer && isIssuedBy(bytes(key.certificate), issuer.certificate) ? info.publicKey : null;
+};
+
+/**
+ * La fecha de una firma, si la puso un servicio con una clave en vigor entonces y certificada para eso. `tsa` es quien dice el
+ * certificado del sello.
+ */
+export const trustedTime = (
+    token: Uint8Array,
+    signature: Uint8Array,
+    { tsa, authority, registrar }: { tsa: KeyOwner; authority: KeyOwner; registrar: KeyOwner },
+): Date | null => {
+    const stamp = readTimestamp(token, signature);
+    if (!stamp) return null;
+    const at = BigInt(stamp.time.getTime() / 1000);
+    const registered = keyAt(tsa.keys, at);
+    const same = registered && bytesToHex(stamp.certificate) === registered.certificate.slice(2).toLowerCase();
+    if (!same || !readCertificate(stamp.certificate)?.isTimestamper) return null;
+    return trustedOrganismKey(tsa, authority, registrar, at) && stamp.time;
 };
 
 /** Qué falla: el documento no es el registrado, no lo firmó su organismo o nadie responde de esa clave. */
