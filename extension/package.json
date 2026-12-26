@@ -4,7 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "vite build && node zip.ts",
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
@@ -23,6 +23,7 @@
         "@types/react": "^19",
         "@types/react-dom": "^19",
         "@vitejs/plugin-react": "^6.4.0",
+        "fflate": "^0.8.4",
         "tailwindcss": "^4.3.5",
         "typescript": "^5",
         "vite": "^8.4.6"

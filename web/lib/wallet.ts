@@ -1,4 +1,5 @@
 import type { CredentialOffer } from '@comun/core/issuance';
+import { useSyncExternalStore } from 'react';
 import { PUBLIC_API } from './registry';
 
 export type Receipt = 'saved' | 'rejected' | 'failed';
@@ -9,6 +10,13 @@ declare global {
         comun?: { receive(offer: CredentialOffer): Promise<Receipt> };
     }
 }
+
+// La cartera se anuncia antes de que cargue la página, y ya no cambia.
+const subscribe = () => () => {};
+const hasWallet = () => window.comun !== undefined;
+
+/** Si está instalada. `initial` es lo que se supone en el servidor, que no lo sabe. */
+export const useWallet = (initial: boolean): boolean => useSyncExternalStore(subscribe, hasWallet, () => initial);
 
 export interface Resident {
     idNumber: string;

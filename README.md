@@ -190,15 +190,18 @@ certificados. Sin esa variable no se emite ninguno.
 Una extensión de Chrome (Manifest V3) que recibe los certificados, los guarda en el navegador y los comparte con un QR, un
 código o el PDF. Todavía no pide contraseña: guarda los datos sin cifrar (fase 6).
 
-```bash
-COMUN_PUBLIC_URL=https://comun.pre.raventoolslabs.com pnpm --filter extension build
-```
+Se instala desde `/comun/public/wallet`, que da el zip y los pasos: en Windows y macOS, Chrome no deja instalar con un clic
+una extensión de fuera de su tienda. El zip lo crea `pnpm --filter extension build` en `web/public/public`, y la imagen de
+la web lo compila para el `COMUN_PUBLIC_URL` del despliegue.
 
-Se carga en `chrome://extensions`: con el modo de desarrollador activado, «Cargar descomprimida» y la carpeta
-`extension/dist`. El dominio queda fijo al compilar, y la cartera no actúa en ningún otro. Sin `COMUN_PUBLIC_URL`, ni en el
-entorno ni en `.env`, es `http://localhost:6302`. Para probar todo en local, `pnpm dev` necesita esa misma dirección en
-`COMUN_PUBLIC_URL` y **una red propia**: con ella puesta el servidor también publica y registra, y lo que se escribe en la
-red no se borra.
+Para desarrollar, carga la carpeta `extension/dist` en `chrome://extensions`:
+
+- **El dominio** queda fijo al compilar, y la cartera no actúa en ningún otro. Sin `COMUN_PUBLIC_URL`, ni en el entorno ni
+  en `.env`, es `http://localhost:6302`.
+- **El identificador** de la extensión sale de `KEY` (`extension/vite.config.ts`): si cambia, todo el mundo se queda sin sus
+  certificados.
+- **Para probar todo en local**, `pnpm dev` necesita esa misma dirección en `COMUN_PUBLIC_URL` y **una red propia**: con ella
+  puesta el servidor también publica y registra, y lo que se escribe en la red no se borra.
 
 ## Fase 0: experimento STARK (`stark/`)
 

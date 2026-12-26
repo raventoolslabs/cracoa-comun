@@ -12,11 +12,13 @@ COPY packages/ui/package.json packages/ui/
 COPY vendor vendor
 # El token llega del secreto al ejecutar: en la capa solo queda la variable sin sustituir.
 RUN printf '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n' >/root/.npmrc
-RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN pnpm install --frozen-lockfile --filter web...
+RUN --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN pnpm install --frozen-lockfile --filter web... --filter extension...
 
 COPY packages packages
+COPY extension extension
 COPY web web
-RUN pnpm build:core && pnpm --filter web build
+ARG COMUN_PUBLIC_URL
+RUN test -n "$COMUN_PUBLIC_URL" && pnpm build:core && pnpm --filter extension build && pnpm --filter web build
 
 FROM node:24-slim
 
