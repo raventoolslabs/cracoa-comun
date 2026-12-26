@@ -7,6 +7,7 @@ const BUTTON = {
     primary: 'bg-primary text-primary-ink hover:bg-primary-hover font-medium',
     secondary: 'border border-line bg-canvas text-ink hover:bg-surface',
     danger: 'bg-danger text-danger-ink hover:bg-danger-hover font-medium',
+    clave: 'border-2 border-clave bg-white text-clave-ink hover:bg-clave-soft font-medium',
 };
 
 const buttonClass = (variant: keyof typeof BUTTON, className: string) =>

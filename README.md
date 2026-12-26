@@ -47,7 +47,7 @@ El front de Cracoa importa los sitios de `./caddy/sites/*.caddy`:
 comun.pre.raventoolslabs.com {
 	import common
 	tls /data/certs/comun.pre.raventoolslabs.com.fullchain.pem /data/certs/comun.pre.raventoolslabs.com.key.pem
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://se-pasarela.clave.gob.es"
 	redir / /comun
 	reverse_proxy comun-web:6302 {
 		# Fijo: es lo que activa el filtro de la zona pública.
@@ -175,9 +175,9 @@ Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hec
 
 ## Fase 3: emisor
 
-En `/comun/public/certificate` se elige una persona del padrón ficticio, se confirma en la cartera y la página descarga su
+En `/comun/public/certificate` la persona se identifica con Cl@ve (fase 5), confirma en la cartera y la página descarga su
 certificado de empadronamiento en PDF. Lo emite el organismo de `COMUN_ISSUER`: hay que darlo de alta antes en la administración, con permiso para
-certificados. Sin esa variable no se emite ninguno.
+certificados. Sin esa variable, o sin las de Cl@ve, no se emite ninguno.
 
 - **Protocolo:** OpenID4VCI 1.0, solo con código pre-autorizado. Las rutas cuelgan de `/comun/api/public/issuer` y los
   metadatos están en `/.well-known/openid-credential-issuer/comun/api/public/issuer`. El formato del certificado es propio
@@ -216,6 +216,9 @@ firma la pasarela configurada, contesta a una petición de los últimos 10 minut
 identifica a alguien con nivel sustancial o alto y esa persona está en el padrón ficticio. De los demás no se guarda ni se
 registra nada.
 
+La página recibe un código de un solo uso, y para pedir el certificado hacen falta ese código y la cookie del navegador que empezó:
+quien prepare una petición para que la conteste otra persona no obtiene nada.
+
 - **En local**, `pnpm clave` simula la pasarela en el puerto 6304, deja elegir persona y dice qué poner en `.env`. Crea sus claves en
   `.clave/`, sin versionar.
 - **En el entorno de pruebas de Cl@ve** (Servicios Estables) se usa el proveedor de demostración del
@@ -245,11 +248,11 @@ una conexión, responde 429.
 
 ## Aceptación (`e2e/`)
 
-`pnpm e2e` recorre la primera entrega en un navegador, con el backend, la web y la cartera de verdad. Cada criterio y lo que lo
+`pnpm e2e` recorre la primera entrega y la fase 5 en un navegador, con el backend, la web y la cartera de verdad. Cada criterio y lo que lo
 comprueba están en [docs/aceptacion.md](docs/aceptacion.md).
 
-- **No toca ninguna red ni base de datos que ya exista:** arranca Anvil, un Postgres en Docker y un Cracoa simulado en los
-  puertos 6412 a 6416, crea la red en una carpeta temporal y lo borra todo al acabar.
+- **No toca ninguna red ni base de datos que ya exista:** arranca Anvil, un Postgres en Docker y un Cracoa y un Cl@ve simulados en los
+  puertos 6412 a 6417, crea la red en una carpeta temporal y lo borra todo al acabar.
 - **Necesita** Foundry, Docker y el Chromium de Playwright (`pnpm exec playwright-core install chromium`).
 - **«Más de 3 años»** solo se prueba entero con `COMUN_PROVER`, la ruta del ejecutable de `stark/prover`.
 - Con `E2E_SHOTS=carpeta` guarda cada pantalla a 1280 y 360 px, en claro y en oscuro.

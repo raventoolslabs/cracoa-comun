@@ -36,6 +36,5 @@ const RESIDENTS: Resident[] = [
 ];
 
 export class FictionalResidents implements Residents {
-    list = async () => RESIDENTS;
     find = async (idNumber: string) => RESIDENTS.find((resident) => resident.idNumber === idNumber) ?? null;
 }

@@ -41,8 +41,8 @@ en Madrid». El plan completo está en [docs/plan-piloto.md](docs/plan-piloto.md
 ficticias, autoridades simuladas, «PRUEBA, SIN VALIDEZ LEGAL» siempre a la vista.**
 
 - **Zonas**: la administración (organismos, claves, entidades certificadoras, boletín) va en `/comun` con sesión de
-  Cracoa; la zona pública (verificador, boletín, registro, emisión con login falso) en su propio dominio
-  (`COMUN_PUBLIC_URL`), sin sesión. La wallet es una extensión de navegador (`extension/`).
+  Cracoa; la zona pública (verificador, boletín, registro, emisión con Cl@ve de pruebas) en su
+  propio dominio (`COMUN_PUBLIC_URL`), sin sesión. La wallet es una extensión de navegador (`extension/`).
 - **Piezas**: `@comun/core` (TS puro: ML-DSA, árbol de datos, CSV) lo comparten backend, web y extensión;
   `@comun/ui` (tokens de Cracoa y piezas) la web y la extensión; `contracts/` (Foundry), `network/` (Besu QBFT) y
   `stark/` (RISC Zero) van fuera del workspace de pnpm.

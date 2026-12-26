@@ -255,8 +255,8 @@ Primera entrega:
 
 Segunda entrega:
 
-- [ ] Una respuesta de Cl@ve alterada o sin firma se rechaza
-- [ ] Un reto repetido, caducado o dirigido a otro servicio se rechaza
+- [x] Una respuesta de Cl@ve alterada o sin firma se rechaza
+- [x] Un reto repetido, caducado o dirigido a otro servicio se rechaza
 - [ ] Ana firma un PDF y se rechaza si cambia un solo byte
 - [ ] La firma anterior a una revocación sigue siendo válida
 - [ ] Ana demuestra ser la titular desde la wallet, sin dar su DNI

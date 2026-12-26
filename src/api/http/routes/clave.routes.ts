@@ -16,9 +16,9 @@ export const claveRoutes = (deps: IssuanceDeps | null) => {
         await next();
         c.header('Cache-Control', 'no-store');
     });
-    if (!deps?.identification) {
+    if (!deps) {
         return routes.all('*', () => {
-            throw new IssuanceError('temporarily_unavailable', 'Cl@ve is not configured');
+            throw new IssuanceError('temporarily_unavailable', 'COMUN_ISSUER or COMUN_CLAVE_URL is not set');
         });
     }
 

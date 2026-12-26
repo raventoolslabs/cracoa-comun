@@ -39,4 +39,4 @@ if (tasks) {
 } else {
     console.warn('COMUN_PUBLIC_URL is not set: the bulletin will not publish anything');
 }
-if (!deps.issuance) console.warn('COMUN_ISSUER is not set: no certificates will be issued');
+if (!deps.issuance) console.warn('COMUN_ISSUER or COMUN_CLAVE_URL is not set: no certificates will be issued');
