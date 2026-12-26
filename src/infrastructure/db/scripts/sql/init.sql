@@ -38,3 +38,20 @@ ALTER TABLE app_comun.announcement
 CREATE UNIQUE INDEX IF NOT EXISTS idx_announcement_source ON app_comun.announcement (organization, source);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_announcement_number
     ON app_comun.announcement (organization, (captured_on / 10000), number);
+
+-- Los certificados emitidos. El CSV y el PDF solo los tiene la persona, y del DNI o NIE solo queda su código, que no se
+-- puede probar sin el CSV: un volcado de esta tabla no sirve para comprobar ninguno.
+CREATE TABLE IF NOT EXISTS app_comun.certificate (
+    document_id CHAR(30) PRIMARY KEY,
+    organization VARCHAR(40) NOT NULL,
+    organism CHAR(9) NOT NULL,
+    captured_on INTEGER NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    fields JSONB NOT NULL,
+    root BYTEA NOT NULL,
+    signature BYTEA NOT NULL,
+    registered_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_certificate_unregistered
+    ON app_comun.certificate (organization, document_id) WHERE registered_at IS NULL;

@@ -1,0 +1,32 @@
+import type { Residents } from '../../app/ports/residents.port.js';
+import type { Resident } from '../../domain/entities/certificate.js';
+
+// Personas inventadas, con números de DNI y NIE de prueba.
+const RESIDENTS: Resident[] = [
+    {
+        idNumber: '99999999R',
+        name: 'Ana García López',
+        address: 'Calle Mayor 1, 3.º B',
+        registeredSince: '20210315',
+        household: 2,
+    },
+    {
+        idNumber: 'X0000000T',
+        name: 'Omar Benali',
+        address: 'Calle de Alcalá 200, 5.º A',
+        registeredSince: '20230901',
+        household: 4,
+    },
+    {
+        idNumber: '00000000T',
+        name: 'Luis Pérez Sanz',
+        address: 'Paseo de Extremadura 45, bajo',
+        registeredSince: '19980612',
+        household: 1,
+    },
+];
+
+export class FictionalResidents implements Residents {
+    list = async () => RESIDENTS;
+    find = async (idNumber: string) => RESIDENTS.find((resident) => resident.idNumber === idNumber) ?? null;
+}

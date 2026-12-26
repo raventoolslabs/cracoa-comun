@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { appDeps, bulletinTasks } from './api/deps.js';
+import { appDeps, backgroundTasks } from './api/deps.js';
 import { createApp } from './api/http/hono-app.js';
 import { loadConfig } from './app/config.js';
 import { migrate } from './infrastructure/db/migrate.js';
@@ -8,7 +8,7 @@ import { createPool } from './infrastructure/db/pool.js';
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
 const deps = appDeps(config, pool);
-const tasks = config.publicUrl ? bulletinTasks(deps, config.publicUrl) : null;
+const tasks = config.publicUrl ? backgroundTasks(deps, config.publicUrl) : null;
 // Sin esperar al repaso de cada minuto; si falla, lo cuenta y lo repite él.
 const onConfirmed = () => void tasks?.publish.execute().catch(() => {});
 
@@ -33,6 +33,9 @@ const every = (minutes: number, name: string, task: { execute(): Promise<void> }
 
 if (tasks) {
     every(1, 'Bulletin', tasks.publish);
+    // Por lotes: cuanto más junta, menos dice la hora de un registro sobre quién pidió qué.
+    if (tasks.register) every(5, 'Certificates', tasks.register);
 } else {
     console.warn('COMUN_PUBLIC_URL is not set: the bulletin will not publish anything');
 }
+if (!deps.issuance) console.warn('COMUN_ISSUER is not set: no certificates will be issued');

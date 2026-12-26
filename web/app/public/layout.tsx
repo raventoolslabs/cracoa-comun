@@ -17,7 +17,7 @@ export default function PublicLayout({ children }: Readonly<{ children: React.Re
                     <Nav className="mr-5 hidden gap-7 text-sm sm:flex" />
                     <Pill tone="warning">Prueba, sin validez legal</Pill>
                 </div>
-                <Nav className="flex gap-6 border-t border-line-soft px-4 text-sm sm:hidden" />
+                <Nav className="flex gap-5 border-t border-line-soft px-4 text-sm sm:hidden" />
             </header>
 
             {/* Ancho de lectura, salvo que la página pida más con data-wide. */}

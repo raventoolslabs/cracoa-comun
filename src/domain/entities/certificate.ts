@@ -1,0 +1,68 @@
+import { documentIdOf } from '@comun/core/csv';
+import { type CertificateKey, createFields, dniCode, type Field, rootOf } from '@comun/core/disclosure';
+import { fingerprintOf } from '@comun/core/x509';
+import { dayOf, isoDay } from './announcement.js';
+import { startOfDay } from './registry.js';
+
+/** Una persona del padrón ficticio. */
+export interface Resident {
+    /** DNI o NIE, ya normalizado. */
+    idNumber: string;
+    name: string;
+    address: string;
+    /** YYYYMMDD */
+    registeredSince: string;
+    /** Personas en el domicilio, con ella. */
+    household: number;
+}
+
+export interface Certificate {
+    documentId: string;
+    organization: string;
+    /** El código de quien lo emite. */
+    organism: string;
+    /** YYYYMMDD, como en la red. */
+    capturedOn: number;
+    expiresAt: Date;
+    fields: Field<CertificateKey>[];
+    root: Uint8Array;
+    signature: Uint8Array;
+    registeredAt: Date | null;
+}
+
+const MUNICIPALITY = 'Madrid';
+const VALID_DAYS = 90;
+
+/** Al empezar un día en España: una hora exacta delataría el momento de la emisión. */
+export const expiryOf = (capturedOn: number): Date => {
+    const day = new Date(isoDay(capturedOn));
+    day.setUTCDate(day.getUTCDate() + VALID_DAYS);
+    return new Date(Number(startOfDay(day.toISOString().slice(0, 10))) * 1000);
+};
+
+/** Todo menos la firma, que es de quien lo emite. */
+export const newCertificate = async (
+    resident: Resident,
+    { csv, holderKey, now, ...rest }: { csv: string; holderKey: Uint8Array; now: Date; organization: string; organism: string },
+): Promise<Omit<Certificate, 'signature'>> => {
+    const capturedOn = dayOf(now);
+    const fields = createFields({
+        name: resident.name,
+        dni_code: await dniCode(resident.idNumber, csv),
+        municipality: MUNICIPALITY,
+        address: resident.address,
+        registered_since: resident.registeredSince,
+        household: String(resident.household),
+        holder_key: fingerprintOf(holderKey),
+        issued_on: String(capturedOn),
+    });
+    return {
+        ...rest,
+        documentId: documentIdOf(csv),
+        capturedOn,
+        expiresAt: expiryOf(capturedOn),
+        fields,
+        root: rootOf(fields),
+        registeredAt: null,
+    };
+};

@@ -1,33 +1,57 @@
 import pg from 'pg';
 import { createCracoa } from '@raventoolslabs/cracoa-app-kit/server';
+import { issuerUrlOf } from '@comun/core/issuance';
 import { AppDeps } from './http/hono-app.js';
 import { PublishAnnouncementsHandler } from '../app/use-cases/bulletin/publish-announcements.handler.js';
-import { APP_SLUG, Config } from '../app/config.js';
+import { RegisterCertificatesHandler } from '../app/use-cases/issuance/register-certificates.handler.js';
+import { APP_SLUG, Config, TOKEN_SECONDS } from '../app/config.js';
 import { BesuAdapter } from '../infrastructure/chain/besu.adapter.js';
 import { PgAnnouncementRepository } from '../infrastructure/db/repositories/announcement.repository.js';
+import { PgCertificateRepository } from '../infrastructure/db/repositories/certificate.repository.js';
 import { PgProposalRepository } from '../infrastructure/db/repositories/proposal.repository.js';
 import { FileKeyStore } from '../infrastructure/keys/file-key-store.js';
+import { MemoryOneTimeStore } from '../infrastructure/memory/one-time-store.js';
 import { PdfAnnouncementPrinter } from '../infrastructure/pdf/announcement.printer.js';
+import { PdfCertificatePrinter } from '../infrastructure/pdf/certificate.printer.js';
+import { FictionalResidents } from '../infrastructure/residents/fictional-residents.js';
 
 // El único sitio donde se juntan las implementaciones de verdad.
 export const appDeps = (config: Config, pool: pg.Pool): Omit<AppDeps, 'onConfirmed'> => {
     const cracoa = createCracoa({ apiUrl: config.cracoaApiUrl, slug: APP_SLUG, secret: config.appSecret });
     const keys = new FileKeyStore(config.keysPath);
+    const chain = new BesuAdapter(config.besuUrl, keys);
+    const { issuer, publicUrl } = config;
 
     return {
         announcements: new PgAnnouncementRepository(pool),
-        chain: new BesuAdapter(config.besuUrl, keys),
+        chain,
         keys,
         proposals: new PgProposalRepository(pool),
+        issuance:
+            issuer && publicUrl
+                ? {
+                      organization: config.adminOrganization,
+                      issuer,
+                      issuerUrl: issuerUrlOf(publicUrl),
+                      chain,
+                      keys,
+                      residents: new FictionalResidents(),
+                      certificates: new PgCertificateRepository(pool),
+                      printer: new PdfCertificatePrinter(publicUrl),
+                      offers: new MemoryOneTimeStore(TOKEN_SECONDS),
+                      tokens: new MemoryOneTimeStore(TOKEN_SECONDS),
+                      nonces: new MemoryOneTimeStore(TOKEN_SECONDS),
+                  }
+                : null,
         adminOrganization: config.adminOrganization,
         auth: cracoa.auth,
         mcpAuth: cracoa.mcpAuth,
     };
 };
 
-/** Lo que el boletín hace solo, cada cierto tiempo. */
-export const bulletinTasks = (
-    { announcements, chain, keys, adminOrganization }: Omit<AppDeps, 'onConfirmed'>,
+/** Lo que el servidor hace solo, cada cierto tiempo. */
+export const backgroundTasks = (
+    { announcements, chain, keys, issuance, adminOrganization }: Omit<AppDeps, 'onConfirmed'>,
     publicUrl: string,
 ) => ({
     publish: new PublishAnnouncementsHandler({
@@ -38,4 +62,5 @@ export const bulletinTasks = (
         printer: new PdfAnnouncementPrinter(publicUrl),
         urlOf: (documentId) => new URL(`/comun/api/public/announcements/${documentId}/pdf`, publicUrl).href,
     }),
+    register: issuance && new RegisterCertificatesHandler(issuance),
 });

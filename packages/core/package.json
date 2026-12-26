@@ -27,6 +27,10 @@
         "./disclosure": {
             "types": "./dist/disclosure.d.ts",
             "default": "./dist/disclosure.js"
+        },
+        "./issuance": {
+            "types": "./dist/issuance.d.ts",
+            "default": "./dist/issuance.js"
         }
     },
     "files": [

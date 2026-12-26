@@ -2,19 +2,23 @@ import { Hono, MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { CracoaEnv } from '@raventoolslabs/cracoa-app-kit/server';
 import { publicRoutes } from './routes/public.routes.js';
+import { issuerRoutes } from './routes/issuer.routes.js';
 import { registryRoutes } from './routes/registry.routes.js';
 import { handleMcp } from '../mcp/mcp-server.js';
 import { AnnouncementRepository } from '../../app/ports/announcement.repository.js';
 import { Chain } from '../../app/ports/chain.port.js';
 import { KeyStore } from '../../app/ports/key-store.port.js';
 import { ProposalRepository } from '../../app/ports/proposal.repository.js';
-import { ChainUnavailableError, RegistryRejection, ValidationError } from '../../domain/errors.js';
+import type { IssuanceDeps } from '../../app/use-cases/issuance/issuer.js';
+import { ChainUnavailableError, IssuanceError, RegistryRejection, ValidationError } from '../../domain/errors.js';
 
 export interface AppDeps {
     announcements: AnnouncementRepository;
     chain: Chain;
     keys: KeyStore;
     proposals: ProposalRepository;
+    // null, si no hay organismo emisor: no se emiten certificados.
+    issuance: IssuanceDeps | null;
     // Tras la segunda firma: hay algo que anunciar en el boletín.
     onConfirmed: () => void;
     // La organización de Cracoa cuyos administradores llevan el registro.
@@ -24,16 +28,23 @@ export interface AppDeps {
     mcpAuth: MiddlewareHandler<CracoaEnv>;
 }
 
+const ISSUANCE_STATUS: Record<string, 401 | 503> = { invalid_token: 401, temporarily_unavailable: 503 };
+
 // /api/* lo recibe por /comun/api/* (web/proxy.ts); /mcp solo lo llama Cracoa, por la red interna.
 export const createApp = (deps: AppDeps) =>
     new Hono<CracoaEnv>()
         .get('/health', (c) => c.text('ok'))
         .route('/api/registry', registryRoutes(deps))
+        .route('/api/public/issuer', issuerRoutes(deps.issuance))
         .route('/api/public', publicRoutes(deps))
         .all('/mcp', deps.mcpAuth, (c) => handleMcp(c.req.raw, deps))
         .onError((error, c) => {
             if (error instanceof ValidationError) return c.json({ error: error.message, code: 'VALIDATION' }, 400);
             if (error instanceof RegistryRejection) return c.json({ error: error.message, code: error.reason }, 409);
+            if (error instanceof IssuanceError) {
+                if (error.code === 'temporarily_unavailable') console.error(`Issuer: ${error.message}`);
+                return c.json({ error: error.code }, ISSUANCE_STATUS[error.code] ?? 400);
+            }
             if (error instanceof ChainUnavailableError) {
                 console.error(error.message);
                 return c.json({ error: 'La red del registro no responde.', code: 'CHAIN_UNAVAILABLE' }, 503);

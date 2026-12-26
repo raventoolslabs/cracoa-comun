@@ -20,7 +20,11 @@ export type Verification =
     | { status: 'mismatch'; failure: AnnouncementFailure | null }
     | { status: 'revoked' }
     | { status: 'preparing' }
+    | { status: 'certificate' }
     | { status: 'unavailable' };
+
+/** El tipo documental TD11 del ENI. */
+const CERTIFICATE = 11;
 
 interface Published {
     signature: string | null;
@@ -55,6 +59,7 @@ export const verifyAnnouncement = async (csv: string): Promise<Verification> => 
     if (entry.status === 'revoked' || entry.status === 'expired') return { status: 'revoked' };
     if (published.status === 'rejected') return { status: 'unavailable' };
     if (entry.status !== 'active') return file ? { status: 'preparing' } : { status: 'mismatch', failure: null };
+    if (!file && entry.document.documentType === CERTIFICATE) return { status: 'certificate' };
     // Está en la red, pero el boletín no da el documento: no hay qué comprobar.
     if (!file) return { status: 'unavailable' };
 

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const SECTIONS = [
+    // En el móvil no cabe entera.
+    { href: '/public/certificate', label: 'Pedir', more: ' certificado' },
     { href: '/public/verify', label: 'Comprobar' },
     { href: '/public/bulletin', label: 'Boletín' },
     { href: '/public/organisms', label: 'Organismos' },
@@ -14,7 +16,7 @@ export const Nav = ({ className }: { className: string }) => {
 
     return (
         <nav aria-label="Secciones" className={className}>
-            {SECTIONS.map(({ href, label }) => (
+            {SECTIONS.map(({ href, label, more }) => (
                 <Link
                     key={href}
                     href={href}
@@ -22,6 +24,7 @@ export const Nav = ({ className }: { className: string }) => {
                     className="inline-flex h-11 items-center text-ink-mute hover:text-ink aria-[current]:font-semibold aria-[current]:text-ink"
                 >
                     {label}
+                    {more && <span className="hidden whitespace-pre sm:inline">{more}</span>}
                 </Link>
             ))}
         </nav>

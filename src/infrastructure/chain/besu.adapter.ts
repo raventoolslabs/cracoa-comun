@@ -28,7 +28,7 @@ import {
 } from 'viem';
 import type { CallResult, Chain, Hex, KeyHolder } from '../../app/ports/chain.port.js';
 import type { AuthorityChange } from '../../domain/entities/announcement.js';
-import type { ProposedChange, Registry } from '../../domain/entities/registry.js';
+import { CERTIFICATE, type ProposedChange, type Registry } from '../../domain/entities/registry.js';
 import { ChainUnavailableError, RegistryRejection } from '../../domain/errors.js';
 import type { FileKeyStore } from '../keys/file-key-store.js';
 
@@ -387,6 +387,21 @@ export class BesuAdapter implements Chain {
         const { account } = await this.bulletin();
         const { csv, capturedOn, pdfHash, url } = entry;
         await this.write(account, documentRegistry, 'registerPublic', [csv, capturedOn, toHex(pdfHash), url]);
+    }
+
+    async registerCertificates(
+        account: Hex,
+        entries: { documentId: string; capturedOn: number; expiresAt: Date; root: Uint8Array }[],
+    ): Promise<void> {
+        await this.write(account, documentRegistry, 'registerBatch', [
+            entries.map(({ documentId, capturedOn, expiresAt, root }) => ({
+                documentId: stringToHex(documentId),
+                documentType: CERTIFICATE,
+                capturedOn,
+                expiresAt: BigInt(expiresAt.getTime() / 1000),
+                root: toHex(root),
+            })),
+        ]);
     }
 
     registeredAt(documentId: string): Promise<Date | null> {
