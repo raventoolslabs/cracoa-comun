@@ -38,6 +38,7 @@ export class ChainUnavailableError extends Error {
 
 const REJECTIONS: Record<string, string> = {
     AlreadyRegistered: 'Ese código o esa cuenta ya están en el registro.',
+    AlreadyRevoked: 'Ese certificado ya está revocado.',
     Inactive: 'Ya está de baja en el registro.',
     InvalidDate: 'La fecha tiene que estar dentro de la vigencia de la clave.',
     NotPending: 'Esa propuesta ya está resuelta.',

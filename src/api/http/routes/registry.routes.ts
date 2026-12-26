@@ -11,6 +11,7 @@ import { GetStatusHandler } from '../../../app/use-cases/registry/get-status.han
 import { ProposeChangeHandler } from '../../../app/use-cases/registry/propose-change.handler.js';
 import { RemoveOrganismHandler } from '../../../app/use-cases/registry/remove-organism.handler.js';
 import { ResolveProposalHandler } from '../../../app/use-cases/registry/resolve-proposal.handler.js';
+import { RevokeCertificateHandler } from '../../../app/use-cases/registry/revoke-certificate.handler.js';
 import { RevokeOrganismKeyHandler } from '../../../app/use-cases/registry/revoke-organism-key.handler.js';
 import { Caller } from '../../../domain/entities/caller.js';
 import { ValidationError } from '../../../domain/errors.js';
@@ -42,6 +43,7 @@ export const registryRoutes = (deps: AppDeps) => {
     const addOrganism = new AddOrganismHandler(chain, keys);
     const changeKey = new ChangeOrganismKeyHandler(chain, keys);
     const revokeKey = new RevokeOrganismKeyHandler(chain);
+    const revokeCertificate = new RevokeCertificateHandler(chain);
     const removeOrganism = new RemoveOrganismHandler(chain);
 
     const callerOf = (c: Context<CracoaEnv>): Caller => {
@@ -78,6 +80,10 @@ export const registryRoutes = (deps: AppDeps) => {
         .post('/organisms/:code/revocation', async (c) => {
             const { key, since } = await bodyOf(c, revocation);
             await revokeKey.execute(c.req.param('code'), key, since);
+            return c.body(null, 204);
+        })
+        .post('/certificates/:documentId/revocation', async (c) => {
+            await revokeCertificate.execute(c.req.param('documentId'));
             return c.body(null, 204);
         })
         .delete('/organisms/:code', async (c) => {

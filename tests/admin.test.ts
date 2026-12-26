@@ -44,6 +44,8 @@ const keyOf = (certificate: Uint8Array) => ({
     closure: 0,
 });
 
+const [ISSUED, UNKNOWN, ANNOUNCEMENT] = ['1', '2', '3'].map((digit) => digit.repeat(30));
+
 let registry: Registry;
 let pending: { id: number; change: ProposedChange }[];
 let records: (ProposalRecord & { organization: string })[];
@@ -62,6 +64,14 @@ const chain = {
     addOrganism: async (...args: unknown[]) => void calls.push(['addOrganism', ...args]),
     revokeOrganismKey: async (...args: unknown[]) => void calls.push(['revokeOrganismKey', ...args]),
     removeOrganism: async (...args: unknown[]) => void calls.push(['removeOrganism', ...args]),
+    documentOwner: async (id: string) =>
+        id === UNKNOWN ? null : { organism: REGISTRAR.code, documentType: id === ANNOUNCEMENT ? 8 : 11 },
+    revokeDocument: async (from: Hex, id: string) => {
+        if (calls.some(([name, , revoked]) => name === 'revokeDocument' && revoked === id)) {
+            throw new RegistryRejection('AlreadyRevoked');
+        }
+        calls.push(['revokeDocument', from, id]);
+    },
 } as unknown as Chain;
 const keys = {
     hasAccount: async () => true,
@@ -266,5 +276,27 @@ describe('MCP', () => {
         const [{ text }] = content as { text: string }[];
         assert.equal(JSON.parse(text).organisms[0].code, REGISTRAR.code);
         assert.doesNotMatch(text, /proposals|canCertify/);
+    });
+});
+
+describe('revoking a certificate', () => {
+    const revoke = (id: string, user = 'marta') => request(user, 'POST', `/certificates/${id}/revocation`);
+
+    it('uses the account of who issued it, and only once', async () => {
+        assert.equal((await revoke(ISSUED)).status, 204);
+        assert.deepEqual(calls, [['revokeDocument', account(1), ISSUED]]);
+        assert.equal((await revoke(ISSUED)).status, 409);
+    });
+
+    it('rejects what is not a registered certificate', async () => {
+        assert.match(await errorOf(await revoke(UNKNOWN)), /no está en el registro/);
+        assert.match(await errorOf(await revoke(ANNOUNCEMENT)), /anuncio/);
+        assert.match(await errorOf(await revoke('corto')), /identificador/);
+        assert.deepEqual(calls, []);
+    });
+
+    it('is only for administrators', async () => {
+        assert.equal((await revoke(ISSUED, 'reader')).status, 403);
+        assert.deepEqual(calls, []);
     });
 });
