@@ -4,6 +4,7 @@ import { beforeEach, describe, it } from 'node:test';
 import { pendingAnchors } from '@comun/core/anchor';
 import { documentIdOf, parseCsv } from '@comun/core/csv';
 import { DOCUMENT_CONTEXT, generateKeyPair, type KeyPair, verify } from '@comun/core/pqc';
+import { readAnnouncement } from '@comun/core/trust';
 import { fingerprintOf } from '@comun/core/x509';
 import { createMiddleware } from 'hono/factory';
 import { type AppDeps, createApp } from '../src/api/http/hono-app.js';
@@ -129,6 +130,8 @@ describe('publishing', () => {
             assert.deepEqual(onChain.get(documentId), { pdfHash: sha256(pdf), url: `${PUBLIC_URL}/${documentId}` });
             assert.ok(registeredAt);
             assert.equal(pendingAnchors(proof!).length, 1);
+            // Lo que enseña el verificador sale del propio PDF.
+            assert.equal(readAnnouncement(pdf)?.csv, csv);
         }
     });
 

@@ -9,24 +9,31 @@ const BUTTON = {
     danger: 'bg-danger text-danger-ink hover:bg-danger-hover font-medium',
 };
 
+const buttonClass = (variant: keyof typeof BUTTON, className: string) =>
+    `inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm disabled:opacity-50 ${BUTTON[variant]} ${className}`;
+
 export function Button({
     variant = 'secondary',
     className = '',
     ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTON }) {
-    return (
-        <button
-            type="button"
-            className={`inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm disabled:opacity-50 ${BUTTON[variant]} ${className}`}
-            {...props}
-        />
-    );
+    return <button type="button" className={buttonClass(variant, className)} {...props} />;
 }
+
+/** Un enlace con aspecto de botón. */
+export const ButtonLink = ({
+    variant = 'secondary',
+    className = '',
+    ...props
+}: React.AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: keyof typeof BUTTON }) => (
+    <a className={buttonClass(variant, className)} {...props} />
+);
 
 const PILL = {
     brand: 'text-brand-deep bg-brand/10 border-brand/25',
     neutral: 'text-ink-mute bg-surface-2 border-line',
     warning: 'text-warning bg-warning/10 border-warning/25',
+    danger: 'text-danger bg-danger/10 border-danger/25',
 };
 
 export const Pill = ({ tone = 'neutral', children }: { tone?: keyof typeof PILL; children: React.ReactNode }) => (
@@ -71,11 +78,27 @@ export const ComunIcon = () => (
     </span>
 );
 
-export const ChevronRight = () => (
-    <span className="text-ink-mute">
-        <Svg size={18}>
-            <path d="M9 6l6 6-6 6" />
-        </Svg>
+const ICONS = {
+    right: 'M9 6l6 6-6 6',
+    down: 'M6 9l6 6 6-6',
+    check: 'M5 12.5l4.5 4.5L19 7.5',
+    cross: 'M6 6l12 12M18 6L6 18',
+    clock: 'M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M12 7v5l3 2',
+    ban: 'M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0M5.7 5.7l12.6 12.6',
+    offline: 'M3 3l18 18M5 12.5a10 10 0 0 1 4-2.4M19 12.5a10 10 0 0 0-3.4-2.2M8.5 16a5 5 0 0 1 7 0M12 20h.01',
+};
+
+/** De trazo, con el color del texto. */
+export const Icon = ({ name, size = 18 }: { name: keyof typeof ICONS; size?: number }) => (
+    <Svg size={size}>
+        <path d={ICONS[name]} />
+    </Svg>
+);
+
+/** El estado de un resultado, en grande. */
+export const Badge = ({ tone, icon }: { tone: keyof typeof PILL; icon: keyof typeof ICONS }) => (
+    <span className={`flex size-11 flex-none items-center justify-center rounded-full border sm:size-14 ${PILL[tone]}`}>
+        <Icon name={icon} size={24} />
     </span>
 );
 

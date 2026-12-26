@@ -149,6 +149,16 @@ Si algo falla, lo intenta de nuevo en el siguiente repaso, sin repetir lo ya hec
 - La firma es del PDF completo, con el contexto `cracoa-comun:document:v1`. La comprueba también OpenSSL 3.5, con
   `openssl pkeyutl -verify -rawin` y `-pkeyopt context-string:cracoa-comun:document:v1`.
 
+## Fase 2: verificador
+
+- `/comun/public/verify#<CSV>` comprueba un anuncio y lo enseña. Lo hace el navegador (`web/lib/verify-announcement.ts` y
+  `@comun/core/trust`): del servidor salen el PDF, su firma y lo que dicen los contratos, no el resultado.
+- Comprueba que el PDF es el registrado, que lo firmó el boletín con una clave en vigor al registrarlo y que esa clave la
+  certificó una entidad inscrita por el registrador. Después, si sigue vigente y si el sello de fecha está confirmado.
+- El anuncio que se ve sale del propio PDF, que lleva su contenido en los metadatos XMP. Un texto aparte no iría firmado.
+- Con la red apagada, el resultado es «No se puede comprobar ahora». Si el sello ya está confirmado, da también su fecha.
+- `/comun/public/organisms` enseña los organismos, las entidades certificadoras y las huellas de sus claves.
+
 ## Fase 0: experimento STARK (`stark/`)
 
 Necesita Rust (`rustup`) y RISC Zero (`curl -L https://risczero.com/install | bash && rzup install`). Desde `stark/`:

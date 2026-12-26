@@ -1,16 +1,25 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ChevronRight, Pill } from '@comun/ui/components';
+import { Icon, Pill } from '@comun/ui/components';
 
 export const metadata: Metadata = { title: 'Cracoa Común: comprueba un dato sin ver el documento' };
 
 const SECTIONS = [
     {
+        title: 'Comprobar un anuncio',
+        text: 'Con su código de verificación. Verás el documento completo y si es auténtico.',
+        href: '/public/verify',
+    },
+    {
         title: 'Boletín',
         text: 'Los anuncios oficiales simulados, completos y con su código para comprobarlos.',
         href: '/public/bulletin',
     },
-    { title: 'Organismos', text: 'Quién puede emitir certificados y desde cuándo.' },
+    {
+        title: 'Organismos',
+        text: 'Quién puede emitir certificados y desde cuándo.',
+        href: '/public/organisms',
+    },
     {
         title: 'Comprobar un certificado',
         text: 'Con el código de verificación y el DNI o NIE de la persona. Verás si está empadronada en Madrid, y nada más de ella.',
@@ -42,7 +51,9 @@ export default function PublicHomePage() {
                             {href ? (
                                 <Link href={href} className="flex items-center justify-between gap-6 py-5">
                                     {content}
-                                    <ChevronRight />
+                                    <span className="text-ink-mute">
+                                        <Icon name="right" />
+                                    </span>
                                 </Link>
                             ) : (
                                 <div className="flex flex-col items-start gap-2 py-5 sm:flex-row sm:justify-between sm:gap-6">
