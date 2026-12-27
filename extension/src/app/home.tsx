@@ -1,18 +1,22 @@
 import { Badge, ButtonLink } from '@comun/ui/components';
 import { REQUEST_URL, SIGNATURE_URL } from '../config.js';
 import { Screen } from './pieces.js';
+import { UpdateNotice } from './update-notice.js';
 import { useSignature } from './use-signature.js';
+import { useUpdate } from './use-update.js';
 
 const longDay = (date: Date): string => date.toLocaleDateString('es', { dateStyle: 'long', timeZone: 'Europe/Madrid' });
 
 export function Home() {
     const signature = useSignature();
+    const [update, startUpdate] = useUpdate();
     if (signature === undefined) return null;
 
     const Title = signature ? 'h2' : 'h1';
     return (
         <Screen title="Mi cartera">
             <div className="flex flex-col gap-3.5">
+                <UpdateNotice state={update} signed={Boolean(signature)} onUpdate={startUpdate} />
                 {signature && (
                     <section className="rounded-[14px] border border-line bg-surface p-4">
                         <div className="flex items-center gap-3.5">

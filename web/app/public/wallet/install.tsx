@@ -63,7 +63,7 @@ export function WalletInstall() {
                     <Icon name="download" />
                     Descargar la cartera
                 </ButtonLink>
-                <span className="text-[13px] text-ink-mute">Archivo zip de 0,3 MB</span>
+                <span className="text-[13px] text-ink-mute">Archivo zip de 0,6 MB</span>
             </div>
 
             <h2 className="mt-10 text-xl font-semibold sm:mt-[52px]">Después de descargarla</h2>
@@ -109,8 +109,12 @@ export function WalletInstall() {
                 </p>
                 <h2 className="mt-5 text-base font-semibold text-ink">Para actualizarla</h2>
                 <p className="mt-1.5">
-                    No se actualiza sola. Descárgala otra vez, sustituye el contenido de la carpeta y pulsa el botón de
-                    recargar de la cartera en la página de extensiones. Tu identidad se conserva.
+                    Cuando hay una versión nueva, al abrir la cartera sale un botón. Púlsalo y se actualiza en el
+                    momento. Tu identidad y tu firma se conservan.
+                </p>
+                <p className="mt-2.5">
+                    Si la tuya es anterior a la 0.4, no tiene ese botón. Descárgala una última vez, sustituye el
+                    contenido de la carpeta y pulsa el botón de recargar de la cartera en la página de extensiones.
                 </p>
             </div>
         </>

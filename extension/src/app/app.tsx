@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Pending } from '../messages.js';
 import { pendingRequest } from '../storage.js';
 import { CreateSignature } from './create-signature.js';
+import { Folder } from './folder.js';
 import { Home } from './home.js';
 import { Present } from './present.js';
 import { Receive } from './receive.js';
@@ -17,6 +18,7 @@ export function App() {
 
     // En su propia pestaña.
     if (window.location.hash === '#sign') return <Sign />;
+    if (window.location.hash === '#folder') return <Folder />;
     if (pending === undefined) return null;
     if (!pending) return <Home />;
     switch (pending.type) {

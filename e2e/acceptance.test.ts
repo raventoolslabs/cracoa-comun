@@ -1,7 +1,7 @@
 // La primera entrega, de principio a fin y en un navegador. Con E2E_SHOTS=carpeta guarda cada pantalla.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { DOCUMENT_REGISTRY, documentRegistryAbi } from '@comun/core/contracts';
@@ -222,7 +222,10 @@ describe('pedir un certificado', () => {
         const main = wallet.locator('main');
         assert.ok(
             await main.evaluate(
-                (node) => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight,
+                (node) =>
+                    node.scrollWidth <= node.clientWidth &&
+                    // Con el aviso de la versión, la portada se desplaza.
+                    (node.scrollHeight <= node.clientHeight || node.querySelector('[role=status]')),
             ),
             name,
         );
@@ -234,20 +237,32 @@ describe('pedir un certificado', () => {
     };
 
     /** La cartera, al pulsar su icono. */
-    const openWallet = async () => {
-        const home = await context.newPage();
+    const openWallet = async (from = context) => {
+        const home = await from.newPage();
         await home.goto(`chrome-extension://${new URL(context.serviceWorkers()[0].url()).host}/index.html`);
         return home;
     };
 
-    before(async () => {
+    /** Un navegador con la cartera recién instalada, y la pestaña que abre ella para que se elija su carpeta. */
+    const install = async (): Promise<[BrowserContext, Page]> => {
         const extension = join(import.meta.dirname, '../extension/dist');
-        context = await chromium.launchPersistentContext('', {
+        const installed = await chromium.launchPersistentContext('', {
             channel: 'chromium',
             locale: 'es-ES',
             args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
         });
-        context.setDefaultTimeout(8_000);
+        installed.setDefaultTimeout(8_000);
+        const isFolder = (tab: Page) => tab.url().endsWith('/index.html#folder');
+        for (let i = 0; i < 40 && !installed.pages().some(isFolder); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        return [installed, installed.pages().find(isFolder)!];
+    };
+
+    before(async () => {
+        let folder: Page;
+        [context, folder] = await install();
+        await folder.close();
         previous = page;
         page = await context.newPage();
         page.on('pageerror', (error) => errors.push(String(error)));
@@ -578,11 +593,109 @@ describe('pedir un certificado', () => {
         await previous.getByRole('heading', { name: 'Actualiza tu cartera' }).waitFor();
         [page, previous] = [previous, page];
         await look('pedir-actualizar');
-        await page.getByRole('link', { name: 'Actualizar la cartera' }).click();
+        await page.getByRole('link', { name: 'Ver cómo se hace' }).click();
         await title('Instala la cartera');
         await look('instalar-anterior');
         [page, previous] = [previous, page];
         assert.deepEqual(await env.query('SELECT count(*) FROM app_comun.certificate'), [{ count }]);
+    });
+
+    step('la cartera se actualiza con un botón, en la carpeta que se le dijo una vez', async () => {
+        const [installed, tab] = await install();
+        try {
+            await tab.getByRole('heading', { name: 'Elige la carpeta de la cartera' }).waitFor();
+            await look('cartera-carpeta', tab);
+            // Sin ventana no se puede elegir una carpeta: hace de ella una del propio navegador, que Chrome no ha cargado.
+            await tab.evaluate(async () => {
+                const folder = await navigator.storage.getDirectory();
+                const assets = await folder.getDirectoryHandle('assets', { create: true });
+                const manifest = await (await fetch('manifest.json')).text();
+                for (const [parent, name, contents] of [
+                    [folder, 'manifest.json', manifest],
+                    [assets, 'old.js', ''],
+                ] as const) {
+                    const file = await (await parent.getFileHandle(name, { create: true })).createWritable();
+                    await file.write(contents);
+                    await file.close();
+                }
+            });
+            await tab.evaluate('window.showDirectoryPicker = () => navigator.storage.getDirectory()');
+            const list = () =>
+                tab.evaluate(async () => {
+                    const names: string[] = [];
+                    const folder = await navigator.storage.getDirectory();
+                    for await (const name of folder.keys()) if (name !== 'assets') names.push(name);
+                    for await (const name of (await folder.getDirectoryHandle('assets')).keys())
+                        names.push(`assets/${name}`);
+                    return names.sort();
+                });
+            await tab.getByRole('button', { name: 'Elegir la carpeta' }).click();
+            await tab.getByText('Esa no es la carpeta de la cartera').waitFor();
+            await look('cartera-carpeta-otra', tab);
+            assert.deepEqual(await list(), ['assets/old.js', 'manifest.json']);
+
+            // A partir de aquí, como si la hubiera cargado de ahí.
+            const loaded = `
+                const original = fetch;
+                window.fetch = async (url, options) =>
+                    /\\/check-[^/]*$/.test(url) ? new Response('') : original(url, options);`;
+            await installed.addInitScript(loaded);
+            await tab.evaluate(loaded);
+            await tab.getByRole('button', { name: 'Elegir la carpeta' }).click();
+            await tab.getByRole('heading', { name: 'Todo listo' }).waitFor();
+            await look('cartera-carpeta-elegida', tab);
+
+            const manifest = JSON.parse(
+                await readFile(join(import.meta.dirname, '../extension/dist/manifest.json'), 'utf8'),
+            );
+            const served = await (await fetch(`${SITE}/cartera-comun.json`)).json();
+            assert.deepEqual(served, { version: manifest.version });
+            await installed.route('**/cartera-comun.json', (route) => route.fulfill({ json: { version: '0.10.0' } }));
+            await installed.route('**/cartera-comun.zip', (route) => route.abort());
+            const home = await openWallet(installed);
+            await home.getByRole('heading', { name: 'Hay una versión nueva' }).waitFor();
+            await lookWallet(home, 'cartera-version-nueva', null);
+            await home.getByRole('button', { name: 'Actualizar ahora' }).click();
+            await home.getByRole('heading', { name: 'No se ha actualizado' }).waitFor();
+            await lookWallet(home, 'cartera-sin-descargar', null);
+            assert.deepEqual(await list(), ['assets/old.js', 'manifest.json']);
+
+            await installed.unroute('**/cartera-comun.zip');
+            // Al reiniciarse, Chrome cierra sus pestañas: se mira antes lo que ha escrito.
+            await home.evaluate('chrome.runtime.reload = () => { document.title = "reloaded" }');
+            await home.getByRole('button', { name: 'Volver a intentarlo' }).click();
+            await home.waitForFunction(() => document.title === 'reloaded');
+            await lookWallet(home, 'cartera-actualizando', null);
+            const dist = join(import.meta.dirname, '../extension/dist');
+            const built = await readdir(dist, { recursive: true, withFileTypes: true });
+            assert.deepEqual(
+                await list(),
+                built
+                    .filter((entry) => entry.isFile())
+                    .map((entry) => join(entry.parentPath, entry.name).slice(dist.length + 1))
+                    .sort(),
+            );
+            await home.reload();
+            await home.getByRole('heading', { name: 'Cartera actualizada' }).waitFor();
+            await lookWallet(home, 'cartera-actualizada', null);
+        } finally {
+            await installed.close();
+        }
+    });
+
+    step('la página pide a la cartera que se actualice', async () => {
+        const site = await previous.context().newPage();
+        await site.addInitScript(
+            'window.chrome ??= {}; window.comun = { version: 2, update: () => { document.title = "asked" } }',
+        );
+        await site.goto(`${SITE}/certificate`);
+        await site.getByRole('button', { name: 'Actualizar la cartera' }).waitFor();
+        await look('pedir-actualizar-boton', site);
+        await site.getByRole('button', { name: 'Actualizar la cartera' }).click();
+        await site.getByRole('button', { name: 'Actualizando…' }).waitFor();
+        assert.equal(await site.title(), 'asked');
+        await look('pedir-actualizando', site);
+        await site.close();
     });
 
     /** Lo que hace quien comprueba, en su navegador: sin cartera. */

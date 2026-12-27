@@ -28,5 +28,21 @@ export const saveSignature = (signature: StoredSignature): Promise<void> => loca
 
 export const forgetSignature = (): Promise<void> => local.remove('signature');
 
+/** Se guarda justo antes de reiniciarse, para decirlo después; `tab`, la página de la web que lo ha pedido. */
+export const saveUpdated = (tab?: number): Promise<void> => local.set({ updated: tab ?? 'wallet' });
+
+const take = async <T>(area: chrome.storage.StorageArea, key: string): Promise<T | null> => {
+    const value = (await area.get<Record<string, T>>(key))[key] ?? null;
+    if (value !== null) await area.remove(key);
+    return value;
+};
+
+/** Lo que guardó saveUpdated, una sola vez. */
+export const takeUpdated = () => take<number | 'wallet'>(local, 'updated');
+
+/** La página de la web donde se ha pulsado «Actualizar la cartera», una sola vez. */
+export const saveUpdateTab = (tab: number): Promise<void> => session.set({ updateTab: tab });
+export const takeUpdateTab = () => take<number>(session, 'updateTab');
+
 export const pendingRequest = async (): Promise<Pending | null> =>
     (await session.get<{ pending?: Pending }>('pending')).pending ?? null;

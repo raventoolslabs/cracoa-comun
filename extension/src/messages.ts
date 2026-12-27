@@ -7,6 +7,11 @@ export interface RequestMessage {
     request: unknown;
 }
 
+/** De la página a la extensión: hay que actualizar la cartera. No se contesta: al acabar, ella recarga la página. */
+export interface UpdateMessage {
+    type: 'update';
+}
+
 /** De la ventana de la cartera a background.ts y, de ahí, a la página. */
 export interface AnswerMessage {
     type: 'answer';
