@@ -28,6 +28,10 @@
             "types": "./dist/pdf-signature.d.ts",
             "default": "./dist/pdf-signature.js"
         },
+        "./identity": {
+            "types": "./dist/identity.d.ts",
+            "default": "./dist/identity.js"
+        },
         "./signing": {
             "types": "./dist/signing.d.ts",
             "default": "./dist/signing.js"

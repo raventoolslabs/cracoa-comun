@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { generateKeyPair } from '../src/pqc.js';
-import { openSeed, sealSeed, signingEntry } from '../src/signing.js';
+import { seal, signingEntry, unseal } from '../src/signing.js';
 import { issueCertificate, isIssuedBy, readCertificate, readPersonCertificate, toPem } from '../src/x509.js';
 
 const [authorityKeys, keys] = [generateKeyPair(), generateKeyPair()];
@@ -91,11 +91,11 @@ describe('what goes to the chain', () => {
 
 describe('the password', () => {
     it('opens the key, however its accents are written, and no other does', async () => {
-        const sealed = await sealSeed(keys.seed, 'contraseña larga');
+        const sealed = await seal(keys.seed, 'contraseña larga');
         // Como se guarda.
         const stored = JSON.parse(JSON.stringify(sealed));
-        assert.deepEqual(await openSeed(stored, 'contraseña larga'.normalize('NFD')), keys.seed);
-        assert.equal(await openSeed(stored, 'contrasena larga'), null);
+        assert.deepEqual(await unseal(stored, 'contraseña larga'.normalize('NFD')), keys.seed);
+        assert.equal(await unseal(stored, 'contrasena larga'), null);
         assert.ok(!JSON.stringify(stored).includes(JSON.stringify([...keys.seed]).slice(1, -1)));
     });
 });

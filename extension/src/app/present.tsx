@@ -1,12 +1,20 @@
 import { ISSUER_URL, PUBLIC_URL } from '../config.js';
 import type { Pending } from '../messages.js';
 import { prove } from '../presentation.js';
-import { walletSeed } from '../storage.js';
-import { Request } from './request.js';
+import { Warning } from './pieces.js';
+import { Request, WithIdentity } from './request.js';
 
-/** Demostrar que el certificado es de esta cartera, a quien creó el enlace. */
-export function Present({ pending }: { pending: Extract<Pending, { type: 'present' }> }) {
-    const run = async () => ({ proof: prove(ISSUER_URL, pending.request, await walletSeed()) });
+type PresentPending = Extract<Pending, { type: 'present' }>;
+
+export const Present = ({ pending }: { pending: PresentPending }) => (
+    <WithIdentity pending={pending} reason="Te piden que demuestres que estás en el padrón de Madrid.">
+        {({ holder }) => <Confirm pending={pending} holder={holder} />}
+    </WithIdentity>
+);
+
+/** Demostrar que el certificado es de esta identidad, a quien creó el enlace. */
+function Confirm({ pending, holder }: { pending: PresentPending; holder: Uint8Array }) {
+    const run = async () => ({ proof: prove(ISSUER_URL, pending.request, holder) });
 
     return (
         <Request pending={pending} title="¿Demostrar que estás en el padrón de Madrid?" action="Demostrar" run={run}>
@@ -19,9 +27,7 @@ export function Present({ pending }: { pending: Extract<Pending, { type: 'presen
                 <h2 className="mt-3.5 text-[15px] font-semibold text-ink">No verán</h2>
                 <p className="mt-0.5">Tu nombre, tu DNI o NIE, tu domicilio ni el código del certificado.</p>
             </div>
-            <p className="mt-4 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm leading-relaxed text-warning">
-                Sigue solo si esperabas esta petición. La cartera no puede saber quién la hace.
-            </p>
+            <Warning>Sigue solo si esperabas esta petición. La cartera no puede saber quién la hace.</Warning>
         </Request>
     );
 }

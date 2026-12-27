@@ -1,13 +1,20 @@
 import { ISSUER_URL, PUBLIC_URL } from '../config.js';
 import { claim } from '../issuance.js';
 import type { Pending } from '../messages.js';
-import { walletSeed } from '../storage.js';
-import { Request } from './request.js';
+import { Request, WithIdentity } from './request.js';
+
+type ReceivePending = Extract<Pending, { type: 'receive' }>;
+
+export const Receive = ({ pending }: { pending: ReceivePending }) => (
+    <WithIdentity pending={pending} reason="Cracoa Común te pide confirmar un certificado de empadronamiento.">
+        {({ holder }) => <Confirm pending={pending} holder={holder} />}
+    </WithIdentity>
+);
 
 /** Pedir un certificado. Lo descarga la página: la cartera no lo guarda. */
-export function Receive({ pending }: { pending: Extract<Pending, { type: 'receive' }> }) {
+function Confirm({ pending, holder }: { pending: ReceivePending; holder: Uint8Array }) {
     const run = async () => {
-        const { csv, expires_at, pdf } = await claim(ISSUER_URL, pending.code, await walletSeed());
+        const { csv, expires_at, pdf } = await claim(ISSUER_URL, pending.code, holder);
         return { csv, expires_at, pdf };
     };
 

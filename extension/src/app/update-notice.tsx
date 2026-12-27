@@ -8,15 +8,7 @@ const TONE = {
 };
 
 /** El aviso de la portada: hay una versión nueva, o falta algo para poder instalarla. */
-export function UpdateNotice({
-    state,
-    signed,
-    onUpdate,
-}: {
-    state: UpdateState;
-    signed: boolean;
-    onUpdate: () => void;
-}) {
+export function UpdateNotice({ state, onUpdate }: { state: UpdateState; onUpdate: () => void }) {
     if (state === 'none') return null;
     const notices: Record<typeof state, { tone?: keyof typeof TONE; title: string; text: string; action?: string }> = {
         folder: {
@@ -26,7 +18,7 @@ export function UpdateNotice({
         },
         available: {
             title: 'Hay una versión nueva',
-            text: signed ? 'Tu identidad y tu firma se conservan.' : 'Tu identidad se conserva.',
+            text: 'Lo que guardas en la cartera se conserva.',
             action: 'Actualizar ahora',
         },
         busy: {
@@ -54,7 +46,7 @@ export function UpdateNotice({
     const { tone = 'brand', title, text, action } = notices[state];
 
     return (
-        <section role="status" className={`rounded-[14px] border p-4 ${TONE[tone]}`}>
+        <section role="status" className={`mb-3.5 rounded-[14px] border p-4 ${TONE[tone]}`}>
             <h2 className="text-base font-semibold tracking-tight">{title}</h2>
             <p className="mt-1 text-[13.5px] leading-relaxed text-ink-soft">{text}</p>
             {action && (

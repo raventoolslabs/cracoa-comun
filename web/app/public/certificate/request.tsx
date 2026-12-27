@@ -2,8 +2,8 @@
 
 import type { Receipt } from '@comun/core/issuance';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Button, Outcome, type OutcomeProps } from '@comun/ui/components';
-import { identify, type Identified, identifiedBy, useWallet } from '../../../lib/wallet';
+import { Button, ButtonLink, Outcome, type OutcomeProps } from '@comun/ui/components';
+import { identify, type Identified, identifiedBy, requestOf, useWallet } from '../../../lib/wallet';
 import { Delivered, download } from './delivered';
 import { IDENTIFICATION, Identify, IdentifyAgain, Person, returnFromClave, Steps } from '../identification';
 import { WalletNeeded } from '../wallet-needed';
@@ -39,7 +39,7 @@ export function CertificateRequest() {
     const request = async () => {
         const attempt = ++current.current;
         setState('waiting');
-        const receipt = await Promise.resolve(window.comun!.receive(identified!.offer)).catch((): Receipt => 'failed');
+        const receipt = await window.comun!.receive(requestOf(identified!)).catch((): Receipt => 'failed');
         // Uno ya emitido se entrega siempre: la cartera pudo confirmarlo después de cancelar aquí, y no hay otra copia.
         if (typeof receipt === 'object') download(receipt);
         if (typeof receipt === 'object' || current.current === attempt) setState(receipt);
@@ -58,6 +58,12 @@ export function CertificateRequest() {
             unavailable: <Button onClick={start}>Volver a intentarlo</Button>,
             waiting: <Button onClick={goTo('identified')}>Cancelar</Button>,
             rejected: <Button onClick={goTo('identified')}>Volver a pedirlo</Button>,
+            noIdentity: (
+                <ButtonLink variant="primary" href="/comun/public/signature">
+                    Crear mi identidad
+                </ButtonLink>
+            ),
+            otherIdentity: <Button onClick={goTo('identified')}>Volver a intentarlo</Button>,
             failed: <Button onClick={goTo('start')}>Volver a empezar</Button>,
         };
         return <Outcome key={state} {...OUTCOMES[state]} action={actions[state]} />;
@@ -124,6 +130,18 @@ const OUTCOMES: Record<Exclude<State, 'start' | 'identified' | object>, Omit<Out
         icon: 'cross',
         title: 'No se ha pedido',
         text: 'No has confirmado la petición. Puedes hacerla otra vez cuando quieras.',
+    },
+    noIdentity: {
+        tone: 'neutral',
+        icon: 'wallet',
+        title: 'Primero crea tu identidad',
+        text: 'Esta cartera todavía no tiene la tuya. Se crea una vez, con Cl@ve. Después vuelve a pedir el certificado.',
+    },
+    otherIdentity: {
+        tone: 'warning',
+        icon: 'cross',
+        title: 'No se ha pedido',
+        text: 'La cartera estaba abierta con la identidad de otra persona. Ábrela con la tuya y vuelve a intentarlo.',
     },
     failed: {
         tone: 'danger',

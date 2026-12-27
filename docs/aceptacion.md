@@ -58,7 +58,7 @@ el código salen del navegador ni quedan en los registros, y que nada se sale de
 | Lo firmado antes de anular la firma sigue valiendo, y lo de después no | Navegador: «crear otra anula la anterior…». `tests/pdf-signature.test.ts`: «is still valid if the signature was revoked afterwards, and not before» |
 | La firma del PDF es estándar | `tests/pdf-signature.test.ts`: «is valid for OpenSSL», con OpenSSL 3.5 |
 | El documento no sale del navegador, ni al firmarlo ni al comprobarlo | Navegador: «firma un PDF en la cartera…» y «cualquiera comprueba quién firmó un PDF…» |
-| La firma se crea con Cl@ve y una contraseña, y su clave solo se guarda cifrada | Navegador: «crea su firma con una contraseña…». `packages/core/tests/signing.test.ts` |
+| La firma se crea con Cl@ve y una contraseña, y su clave solo se guarda cifrada | Navegador: «crea su identidad con una contraseña…». `packages/core/tests/signing.test.ts` |
 | Crear otra firma anula la anterior, y se anula sin la cartera | Navegador: «crear otra anula la anterior…». `tests/signature.test.ts` |
 | El certificado de una persona no pasa por el de un organismo, ni al revés | `packages/core/tests/signing.test.ts` |
 | De una firma, en la red solo queda la raíz | Navegador: «en la red no hay nada personal» |
@@ -66,3 +66,17 @@ el código salen del navegador ni quedan en los registros, y que nada se sale de
 | Se rechaza el sello de otra firma, el de un organismo que no sella y el de una clave revocada | `packages/core/tests/timestamp.test.ts` |
 | La cartera se actualiza con un botón, y si falla la descarga sigue la que había | Navegador: «la cartera se actualiza con un botón…», con una carpeta simulada. Elegir la de verdad y el reinicio, a mano |
 | Quien pone la fecha no recibe la firma ni el documento | `tests/timestamp.test.ts`: «puts the date on a signature, from its imprint alone» |
+
+## Cartera con identidades
+
+| Criterio | Dónde se comprueba |
+|---|---|
+| Bloqueada, ni en lo guardado ni en el archivo se leen el nombre, el DNI, las claves o la contraseña. Abierta, tampoco está la clave de la firma | Navegador: «crea su identidad con una contraseña…», «se bloquea sola…» y «cambia la contraseña…» |
+| Se bloquea a los 15 minutos, y la página no consigue nada hasta que se abre | Navegador: «se bloquea sola…» |
+| Sin identidad, o con la de otra persona abierta, no se emite nada | Navegador: «sin identidad en la cartera…» y «cada identidad tiene su contraseña…» |
+| Al cambiar la contraseña, la firma es la misma y la anterior deja de abrirla | Navegador: «cambia la contraseña…» |
+| En otro ordenador, lo exportado firma un PDF que se da por válido y demuestra un certificado pedido antes | Navegador: «se lleva a otro ordenador…» |
+| Se rechaza el archivo con otra contraseña, otro DNI, alterado o con la firma anulada | El mismo paso y «crear otra anula la anterior…». `packages/core/tests/identity.test.ts` |
+| La cartera 0.4 conserva su firma y no deja nada sin cifrar | Navegador: «la cartera de antes conserva la firma…» |
+
+**A mano, en PRE:** actualizar la cartera, firmar un PDF, exportar, quitar la identidad e importarla.

@@ -1,32 +1,88 @@
-import type { SealedSeed } from '@comun/core/signing';
+import type { Sealed } from '@comun/core/signing';
 import type { Pending } from './messages.js';
 
-// ponytail: la semilla, sin cifrar, porque pedir y demostrar no lleva contraseña. La lee cualquiera con acceso a este
-// perfil del navegador, y con ella y el código de un certificado puede demostrarlo como suyo.
 const { local, session } = chrome.storage;
 
-/** De donde salen las claves de todos los certificados de esta cartera. Se crea sola la primera vez. */
-export const walletSeed = async (): Promise<Uint8Array> => {
-    const { seed } = await local.get<{ seed?: number[] }>('seed');
-    if (seed) return new Uint8Array(seed);
-    const created = crypto.getRandomValues(new Uint8Array(32));
-    await local.set({ seed: [...created] });
+/** Una identidad en este ordenador: cifrada, y localizada por un código que no dice de quién es. */
+export interface StoredIdentity {
+    id: string;
+    sealed: Sealed;
+    /** Si se ha exportado desde que tiene esta contraseña. */
+    exported: boolean;
+}
+
+export const storedIdentities = async (): Promise<StoredIdentity[]> =>
+    (await local.get<{ identities?: StoredIdentity[] }>('identities')).identities ?? [];
+
+/** La guarda en lugar de la que hubiera con ese código. */
+export const storeIdentity = async (identity: StoredIdentity): Promise<void> => {
+    const others = (await storedIdentities()).filter(({ id }) => id !== identity.id);
+    await local.set({ identities: [...others, identity] });
+};
+
+export const removeIdentity = async (removed: string): Promise<void> => {
+    await local.set({ identities: (await storedIdentities()).filter(({ id }) => id !== removed) });
+};
+
+/** Con la que se calculan esos códigos en este ordenador. */
+export const deviceSalt = async (): Promise<Uint8Array> => {
+    const { device } = await local.get<{ device?: number[] }>('device');
+    if (device) return new Uint8Array(device);
+    const created = crypto.getRandomValues(new Uint8Array(16));
+    await local.set({ device: [...created] });
     return created;
 };
 
-/** La firma: el X.509 y su clave, cifrada con la contraseña. */
-export interface StoredSignature {
-    certificate: number[];
-    seed: SealedSeed;
+/** Lo que guardaba sin cifrar la cartera hasta la 0.4: la semilla de los certificados y, si la había, la firma. */
+export interface Legacy {
+    seed?: number[];
+    signature?: { certificate: number[]; seed: Sealed };
 }
 
-export const storedSignature = async (): Promise<StoredSignature | null> =>
-    (await local.get<{ signature?: StoredSignature }>('signature')).signature ?? null;
+export const storedLegacy = (): Promise<Legacy> => local.get<Legacy>(['seed', 'signature']);
+export const removeLegacy = (): Promise<void> => local.remove(['seed', 'signature']);
 
-/** Sustituye a la anterior, que ya está anulada. */
-export const saveSignature = (signature: StoredSignature): Promise<void> => local.set({ signature });
+/** La identidad abierta. Solo en memoria, y sin la clave de la firma: para firmar se escribe la contraseña. */
+export interface StoredOpen {
+    id: string;
+    certificate: number[];
+    holder: number[];
+}
 
-export const forgetSignature = (): Promise<void> => local.remove('signature');
+const LOCK_MINUTES = 15;
+/** La alarma con la que background.ts bloquea la cartera. */
+export const LOCK_ALARM = 'lock';
+
+export const storedOpen = async (): Promise<StoredOpen | null> => {
+    const { open, until = 0 } = await session.get<{ open?: StoredOpen; until?: number }>(['open', 'until']);
+    if (!open || Date.now() < until) return open ?? null;
+    // Con el ordenador suspendido, la alarma puede llegar tarde.
+    await lock();
+    return null;
+};
+
+/** Vuelve a contar los minutos hasta que se bloquea sola. */
+export const keepOpen = async (): Promise<void> => {
+    if (!(await storedOpen())) return;
+    await session.set({ until: Date.now() + LOCK_MINUTES * 60_000 });
+    await chrome.alarms.create(LOCK_ALARM, { delayInMinutes: LOCK_MINUTES });
+};
+
+export const storeOpen = async (open: StoredOpen): Promise<void> => {
+    await session.set({ open, until: Date.now() + LOCK_MINUTES * 60_000 });
+    await keepOpen();
+};
+
+export const lock = (): Promise<void> => session.remove(['open', 'until']);
+
+/** Avisa cuando se abre o se bloquea, también desde otra ventana. */
+export const onOpenChange = (listener: () => void): (() => void) => {
+    const changed = (changes: Record<string, unknown>) => {
+        if ('open' in changes) listener();
+    };
+    session.onChanged.addListener(changed);
+    return () => session.onChanged.removeListener(changed);
+};
 
 /** Se guarda justo antes de reiniciarse, para decirlo después; `tab`, la página de la web que lo ha pedido. */
 export const saveUpdated = (tab?: number): Promise<void> => local.set({ updated: tab ?? 'wallet' });

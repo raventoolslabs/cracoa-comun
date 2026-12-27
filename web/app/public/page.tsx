@@ -17,7 +17,7 @@ const SECTIONS = [
     },
     {
         title: 'Mi firma',
-        text: 'Crea una firma con Cl@ve de pruebas para firmar documentos PDF desde tu cartera, o anula la que tienes.',
+        text: 'Crea tu identidad con Cl@ve de pruebas para pedir certificados y firmar documentos PDF desde tu cartera, o anula tu firma.',
         href: '/public/signature',
     },
     {

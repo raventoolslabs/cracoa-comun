@@ -5,7 +5,7 @@ import { documentIdFrom } from './csv.js';
 import { rootOf } from './disclosure.js';
 import { readPersonCertificate } from './x509.js';
 
-// La firma de una persona: su certificado en la red y su clave guardada con contraseña (docs/firma.md).
+// La firma de una persona: su certificado en la red, y cómo se cifra con una contraseña lo que guarda (docs/firma.md).
 
 const ID_PREFIX = utf8ToBytes('cracoa-comun:signing-id:v1:');
 const SALT_PREFIX = utf8ToBytes('cracoa-comun:signing-salt:v1:');
@@ -31,8 +31,8 @@ export const mayBeOnItsWay = ({ notBefore }: { notBefore: Date }, now = new Date
 
 export const MIN_PASSWORD = 10;
 
-/** Una clave cifrada con una contraseña. En listas de números, que es lo que guarda chrome.storage. */
-export interface SealedSeed {
+/** Algo cifrado con una contraseña. En listas de números, que es lo que guarda chrome.storage. */
+export interface Sealed {
     salt: number[];
     iv: number[];
     box: number[];
@@ -46,19 +46,19 @@ const boxKey = async (password: string, salt: Uint8Array): Promise<CryptoKey> =>
     return crypto.subtle.importKey('raw', new Uint8Array(key), 'AES-GCM', false, ['encrypt', 'decrypt']);
 };
 
-export const sealSeed = async (seed: Uint8Array, password: string): Promise<SealedSeed> => {
+export const seal = async (contents: Uint8Array, password: string): Promise<Sealed> => {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await boxKey(password, salt);
-    const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new Uint8Array(seed));
+    const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new Uint8Array(contents));
     return { salt: [...salt], iv: [...iv], box: [...new Uint8Array(box)] };
 };
 
 /** null, si no es esa contraseña. */
-export const openSeed = async ({ salt, iv, box }: SealedSeed, password: string): Promise<Uint8Array | null> => {
+export const unseal = async ({ salt, iv, box }: Sealed, password: string): Promise<Uint8Array | null> => {
     const key = await boxKey(password, new Uint8Array(salt));
     return crypto.subtle
         .decrypt({ name: 'AES-GCM', iv: new Uint8Array(iv) }, key, new Uint8Array(box))
-        .then((seed) => new Uint8Array(seed))
+        .then((contents) => new Uint8Array(contents))
         .catch(() => null);
 };
