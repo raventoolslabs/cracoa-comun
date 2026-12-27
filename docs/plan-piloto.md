@@ -270,6 +270,7 @@ El mayor riesgo es legal: la [Ley 39/2015](https://www.boe.es/buscar/act.php?id=
 | Riesgo | Respuesta |
 | --- | --- |
 | La blockchain se interpreta como sistema de identificación | Cl@ve identifica y la cadena solo guarda estados; informe jurídico antes de usar personas reales |
+| Desde el 27 de diciembre de 2026 entra cualquiera con su certificado, sin ese informe | Decisión para el laboratorio: se avisa antes de entrar, no se guarda el nombre y el DNI solo mientras hay una firma activa. El informe sigue pendiente |
 | Datos personales en un registro que no se borra | Identificadores aleatorios, datos fuera de la cadena y evaluación de impacto |
 | Alguien confunde la demostración con un certificado real | Marca «PRUEBA, SIN VALIDEZ LEGAL», nombre y diseño propios |
 | Las claves en JavaScript están menos protegidas que en el hardware del móvil | Aceptado en el laboratorio; módulo nativo antes de cualquier piloto real |

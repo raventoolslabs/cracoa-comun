@@ -4,6 +4,7 @@ import { type Profile, SAML, ValidateInResponseTo } from '@node-saml/node-saml';
 import { DOMParser } from '@xmldom/xmldom';
 import type { IdentityProvider, IdentityRequest } from '../../app/ports/identity-provider.port.js';
 import { IDENTIFICATION_SECONDS } from '../../app/config.js';
+import type { Person } from '../../domain/entities/certificate.js';
 import { IdentificationError } from '../../domain/errors.js';
 
 export interface ClaveOptions {
@@ -19,9 +20,9 @@ export interface ClaveOptions {
     returnUrl: string;
 }
 
-const PERSON_IDENTIFIER = 'http://eidas.europa.eu/attributes/naturalperson/PersonIdentifier';
-// Clave permanente, ciudadanos de la UE y Cl@ve Móvil: la persona de pruebas solo tiene certificado, y así nadie entra con su
-// identidad de verdad por error.
+const PERSON = 'http://eidas.europa.eu/attributes/naturalperson';
+const PERSON_IDENTIFIER = `${PERSON}/PersonIdentifier`;
+// Clave permanente, ciudadanos de la UE y Cl@ve Móvil: solo se entra con certificado.
 const HIDDEN_METHODS = ['GISSIdP', 'EIDASIdP', 'CLVMOVILIdP'];
 const LEVELS = ['http://eidas.europa.eu/LoA/substantial', 'http://eidas.europa.eu/LoA/high'];
 const PROTOCOL = 'urn:oasis:names:tc:SAML:2.0:protocol';
@@ -108,8 +109,8 @@ export class ClaveAdapter implements IdentityProvider {
         return { id, url: this.options.url, message };
     }
 
-    async identify(response: string, requestId: string): Promise<string> {
-        const reject = (reason: string) => new IdentificationError('failed', reason);
+    async identify(response: string, requestId: string): Promise<Person> {
+        const reject = (reason: string) => new IdentificationError(reason);
         let profile: Profile | null;
         try {
             ({ profile } = await this.saml({ id: requestId }).validatePostResponseAsync({ SAMLResponse: response }));
@@ -128,8 +129,14 @@ export class ClaveAdapter implements IdentityProvider {
         if (!LEVELS.includes(level ?? '')) throw reject('The assurance level is too low');
 
         const attributes = profile?.attributes as Record<string, unknown> | undefined;
-        const idNumber = parseIdNumber(String(attributes?.[PERSON_IDENTIFIER] ?? ''));
+        const read = (name: string) =>
+            String(attributes?.[name] ?? '')
+                .replace(/[\s\p{Cc}]+/gu, ' ')
+                .trim();
+        const idNumber = parseIdNumber(read(PERSON_IDENTIFIER));
         if (!idNumber) throw reject('No DNI or NIE');
-        return idNumber;
+        const name = `${read(`${PERSON}/CurrentGivenName`)} ${read(`${PERSON}/CurrentFamilyName`)}`.trim();
+        if (!name) throw reject('No name');
+        return { idNumber, name };
     }
 }

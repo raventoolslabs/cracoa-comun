@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, type TestContext } from 'node:test';
 import { documentIdOf } from '@comun/core/csv';
-import { accessOf, type CertificateKey, dniCode, type Field, rootFromDisclosure, rootOf } from '@comun/core/disclosure';
+import {
+    accessOf,
+    type CertificateKey,
+    disclose,
+    dniCode,
+    type Field,
+    rootFromDisclosure,
+    rootOf,
+} from '@comun/core/disclosure';
 import { certificateKeys, createProof, type Credential, PRE_AUTHORIZED_CODE } from '@comun/core/issuance';
 import { generateKeyPair, type KeyPair, ROOT_CONTEXT, verify } from '@comun/core/pqc';
 import { fingerprintOf, issueCertificate } from '@comun/core/x509';
@@ -149,9 +157,11 @@ const post = (path: string, body?: unknown, headers: Record<string, string> = {}
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify(body),
     });
+/** No está entre las personas del padrón ficticio. */
+const ELENA = { idNumber: '12345678Z', name: 'Elena Ruiz Gómez' };
 /** Pide la oferta quien se ha identificado con Cl@ve, desde el mismo navegador. */
 const ask = (idNumber: string) => {
-    const code = deps.identification.identified.issue({ idNumber, browser: 'mine' });
+    const code = deps.identification.identified.issue({ person: { idNumber, name: ELENA.name }, browser: 'mine' });
     return post('/offers', { code }, { Cookie: 'comun_browser=mine' });
 };
 const offerTo = async (idNumber: string): Promise<string> => {
@@ -205,10 +215,19 @@ describe('issuing', () => {
         assert.equal(credential.expires_at * 1000, expiresAt.getTime());
     });
 
-    it('keeps neither the CSV, the PDF nor the DNI or NIE', async () => {
-        const { csv, pdf } = await issueTo('X0000000T');
+    it('keeps neither the CSV, the PDF nor who it is', async () => {
+        const { csv, pdf, fields } = await issueTo(ELENA.idNumber);
+        const value = Object.fromEntries(fields.map((field) => [field.key, field.value]));
+        assert.equal(value.name, ELENA.name);
         const kept = JSON.stringify(saved);
-        for (const secret of [csv, pdf, 'X0000000T']) assert.ok(!kept.includes(secret));
+        for (const secret of [csv, pdf, ELENA.idNumber, ELENA.name, value.address]) assert.ok(!kept.includes(secret));
+
+        // Con lo que se guarda se llega a la misma raíz.
+        const [{ fields: stored, root }] = saved;
+        for (const disclosure of disclose(stored, ['municipality', 'dni_code', 'registered_since', 'holder_key'])) {
+            assert.deepEqual(rootFromDisclosure(disclosure), root);
+        }
+        assert.throws(() => disclose(stored, ['name']));
     });
 
     it('accepts each code once', async () => {
@@ -270,12 +289,12 @@ describe('issuing', () => {
         assert.equal((await post('/credential', {})).status, 401);
         assert.equal((await redeem('x', 'authorization_code')).body.error, 'unsupported_grant_type');
         assert.equal((await call('/token', { method: 'POST' })).body.error, 'invalid_request');
-        assert.equal((await ask('12345678Z')).status, 400);
         assert.equal(saved.length, 0);
     });
 
     it('offers it once to who has identified, in the browser that started', async () => {
-        const identify = () => deps.identification.identified.issue({ idNumber: '99999999R', browser: 'mine' });
+        const person = { idNumber: '99999999R', name: 'ANA GARCIA' };
+        const identify = () => deps.identification.identified.issue({ person, browser: 'mine' });
         const redeemIn = (code: string, browser?: string) =>
             post('/offers', { code }, browser ? { Cookie: `comun_browser=${browser}` } : {});
 

@@ -30,10 +30,7 @@ export class IssuanceError extends Error {
 
 // No se sabe quién pide: `failed`, si la identificación no es buena; `unknown`, si no está en el padrón. Sin datos de nadie.
 export class IdentificationError extends Error {
-    constructor(
-        readonly reason: 'failed' | 'unknown',
-        message: string,
-    ) {
+    constructor(message: string) {
         super(message);
         this.name = 'IdentificationError';
     }

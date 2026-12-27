@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { DOCUMENT_REGISTRY, documentRegistryAbi } from '@comun/core/contracts';
 import { documentIdOf, formatCsv, parseCsv } from '@comun/core/csv';
-import { disclose } from '@comun/core/disclosure';
+import { disclose, hide } from '@comun/core/disclosure';
 import { generateKeyPair } from '@comun/core/pqc';
 import { openSeed, type SealedSeed, signingEntry } from '@comun/core/signing';
 import { imprintOf, readTimestamp } from '@comun/core/timestamp';
@@ -38,6 +38,8 @@ const SIZES = [
     { width: 360, height: 740 },
 ];
 
+/** El código del certificado de quien no está entre las personas ficticias. */
+let elena = '';
 let env: Environment;
 let browser: Browser;
 let page: Page;
@@ -555,15 +557,10 @@ describe('pedir un certificado', () => {
     });
 
     step('sin identificarse no se pide nada', async () => {
-        for (const [who, message, name] of [
-            ['Cancelar', 'No hemos podido comprobar quién eres', 'pedir-sin-identificar'],
-            ['Alguien que no está', 'No estás en el padrón de pruebas', 'pedir-desconocido'],
-        ]) {
-            await page.goto(`${SITE}/certificate`);
-            await identify(who);
-            await title(message);
-            await look(name);
-        }
+        await page.goto(`${SITE}/certificate`);
+        await identify('Cancelar');
+        await title('No hemos podido comprobar quién eres');
+        await look('pedir-sin-identificar');
         // Al recargar no se repite nada: el código ya no está en la dirección.
         await page.reload();
         await button('Identificarme con Cl@ve').waitFor();
@@ -584,6 +581,22 @@ describe('pedir un certificado', () => {
         await button('Pedir certificado').waitFor();
         await wallet.getByRole('button', { name: 'Confirmar' }).click();
         await title('Tu certificado está descargado');
+    });
+
+    step('entra cualquiera con su certificado, y no se guarda quién es', async () => {
+        await page.goto(`${SITE}/certificate`);
+        await identify('Elena Ruiz');
+        await page.getByRole('heading', { name: 'Elena Ruiz Gómez' }).waitFor();
+        await page.getByText('DNI 12345678Z').waitFor();
+        const wallet = await request();
+        await wallet.getByRole('button', { name: 'Confirmar' }).click();
+        await title('Tu certificado está descargado');
+        elena = parseCsv(await page.locator('main p.font-mono').innerText())!;
+
+        const documentId = documentIdOf(elena);
+        const kept = await env.query(`SELECT * FROM app_comun.certificate WHERE document_id = '${documentId}'`);
+        assert.equal(kept.length, 1);
+        assert.doesNotMatch(JSON.stringify(kept), /Elena|12345678Z|Inventada/);
     });
 
     step('la cartera anterior pide actualizarse, sin llegar a emitir nada', async () => {
@@ -977,25 +990,38 @@ describe('comprobar un certificado', () => {
         const stored = await env.query("SELECT fields, encode(root, 'hex') AS root FROM app_comun.certificate");
         for (const { fields, root } of stored) {
             assert.ok(chain.includes(root));
-            const data = (fields as { key: string; value: string; salt: string }[]).map((field) => ({
+            const data = (fields as { key: string; value: string; salt: string; leaf?: string }[]).map((field) => ({
                 ...field,
-                salt: new Uint8Array(Buffer.from(field.salt, 'base64')),
+                salt: new Uint8Array(Buffer.from(field.salt ?? '', 'base64')),
             }));
-            // Los caminos de todos los datos pasan por todas las hojas y los nodos.
-            const hashes = disclose(
-                data,
-                data.map(({ key }) => key),
-            ).flatMap(({ path }) => path);
+            const visible = data.filter(({ leaf }) => !leaf);
+            const tree = data.map(({ key, value, salt, leaf }) =>
+                leaf ? { key, leaf: new Uint8Array(Buffer.from(leaf, 'base64')) } : { key, value, salt },
+            );
+            // Todas las hojas, y los nodos de los caminos.
+            const hashes = [
+                ...tree.map((field) => ('leaf' in field ? field.leaf! : hide(field).leaf)),
+                ...disclose(
+                    tree,
+                    visible.map(({ key }) => key),
+                ).flatMap(({ path }) => path),
+            ];
             for (const hash of hashes) assert.ok(!chain.includes(Buffer.from(hash).toString('hex')), 'a partial hash');
-            for (const { key, value, salt } of data) {
+            for (const { key, value, salt } of visible) {
                 // Son cortos o públicos: el municipio está en el nombre del organismo, y las fechas, en otros datos.
-                if (['name', 'address', 'dni_code', 'holder_key'].includes(key)) assert.ok(!has(value), key);
+                if (['dni_code', 'holder_key'].includes(key)) assert.ok(!has(value), key);
                 assert.ok(!chain.includes(Buffer.from(salt).toString('hex')), `${key} salt`);
             }
         }
-        const signings = await env.query("SELECT encode(root, 'hex') AS root FROM app_comun.signing_certificate");
+        const signings = await env.query(
+            "SELECT encode(root, 'hex') AS root, id_number FROM app_comun.signing_certificate",
+        );
         assert.equal(signings.length, 2);
-        for (const { root } of signings) assert.ok(chain.includes(root));
+        for (const { root, id_number } of signings) {
+            assert.ok(chain.includes(root));
+            assert.equal(id_number, null, 'it is revoked');
+        }
+        for (const text of ['Ana García López', 'Calle Mayor', 'Elena']) assert.ok(!has(text), text);
         for (const secret of [ana, omar, ANA, OMAR]) assert.ok(!has(secret));
     });
 
@@ -1004,7 +1030,18 @@ describe('comprobar un certificado', () => {
         const ours = sent.filter((request) => !request.startsWith(CLAVE_URL));
         assert.ok(ours.length > 0 && ours.length < sent.length);
         const all = [...ours, env.log('api'), env.log('web')].join('\n');
-        for (const secret of [ANA, OMAR, ana, omar, formatCsv(ana), '99999999', 'García']) {
+        for (const secret of [
+            ANA,
+            OMAR,
+            ana,
+            omar,
+            elena,
+            formatCsv(ana),
+            '99999999',
+            '12345678Z',
+            'García',
+            'Elena',
+        ]) {
             // El # se queda en el navegador: Playwright lo enseña en la dirección de la página, y no se envía.
             const found = all.split('\n').find((line) => line.replace(/#\S*/g, '').includes(secret));
             assert.equal(found?.slice(0, 80), undefined, 'a secret left the browser');

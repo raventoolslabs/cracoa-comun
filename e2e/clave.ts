@@ -12,8 +12,10 @@ const PEOPLE = {
     '99999999R': 'Ana García López',
     X0000000T: 'Omar Benali',
     '00000000T': 'Luis Pérez Sanz',
-    '12345678Z': 'Alguien que no está en el padrón',
+    // No está entre las personas del padrón ficticio, como quien entra con su certificado.
+    '12345678Z': 'Elena Ruiz Gómez',
 };
+const PERSON = 'http://eidas.europa.eu/attributes/naturalperson';
 const SUCCESS = 'urn:oasis:names:tc:SAML:2.0:status:Success';
 const FAILED = 'urn:oasis:names:tc:SAML:2.0:status:Responder';
 const RSA_SHA512 = 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha512';
@@ -42,6 +44,7 @@ export interface Answer {
     issuer: string;
     /** Sin él, es la respuesta de quien cancela. */
     idNumber?: string;
+    name?: string;
     level?: string;
     now?: Date;
 }
@@ -52,6 +55,7 @@ export const responseXml = ({
     returnUrl,
     issuer,
     idNumber,
+    name = 'Nombre Apellido Apellido',
     level = 'substantial',
     now = new Date(),
 }: Answer) => {
@@ -75,7 +79,13 @@ export const responseXml = ({
         `<saml2:AuthnContextClassRef>http://eidas.europa.eu/LoA/${level}</saml2:AuthnContextClassRef>`,
         `</saml2:AuthnContext></saml2:AuthnStatement><saml2:AttributeStatement>`,
         attribute('http://es.minhafp.clave/SelectedIdP', 'AFIRMA'),
-        idNumber ? attribute('http://eidas.europa.eu/attributes/naturalperson/PersonIdentifier', idNumber) : '',
+        ...(idNumber
+            ? [
+                  attribute(`${PERSON}/PersonIdentifier`, idNumber),
+                  attribute(`${PERSON}/CurrentGivenName`, name.split(' ')[0]),
+                  attribute(`${PERSON}/CurrentFamilyName`, name.split(' ').slice(1).join(' ')),
+              ]
+            : []),
         `</saml2:AttributeStatement></saml2:Assertion></saml2p:Response>`,
     ].join('');
 };
@@ -144,7 +154,8 @@ export const claveServer = (port: number, { provider, gateway }: { provider: str
                 });
                 return html(200, `<form method="post">${again}${buttons.join('')}</form>`);
             }
-            const answer = responseXml({ requestId, returnUrl, issuer, idNumber: who in PEOPLE ? who : undefined });
+            const found = Object.entries(PEOPLE).find(([idNumber]) => idNumber === who);
+            const answer = responseXml({ requestId, returnUrl, issuer, idNumber: found?.[0], name: found?.[1] });
             const values = fields({ SAMLResponse: base64(sign(answer, gateway)), RelayState: relay });
             html(
                 200,

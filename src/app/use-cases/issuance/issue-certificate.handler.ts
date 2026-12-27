@@ -1,7 +1,7 @@
 import { generateCsv } from '@comun/core/csv';
 import { CONFIGURATION_ID } from '@comun/core/issuance';
 import { ROOT_CONTEXT, sign } from '@comun/core/pqc';
-import { type Certificate, newCertificate } from '../../../domain/entities/certificate.js';
+import { type IssuedCertificate, newCertificate, type Person, toKeep } from '../../../domain/entities/certificate.js';
 import { IssuanceError } from '../../../domain/errors.js';
 import { type IssuanceDeps, readyIssuer, redeemToken } from './issuer.js';
 
@@ -9,7 +9,7 @@ const MAX_WAITING = 20;
 
 /** Lo que solo recibe la persona: el CSV y el PDF no se guardan. */
 export interface Delivery {
-    certificate: Certificate;
+    certificate: IssuedCertificate;
     organism: { code: string; name: string };
     csv: string;
     pdf: Uint8Array;
@@ -23,18 +23,17 @@ export class IssueCertificateHandler {
 
     async execute(request: { token: string; proof: string }): Promise<Delivery> {
         if (this.waiting >= MAX_WAITING) throw new IssuanceError('temporarily_unavailable', 'Too many requests');
-        const { idNumber, holder } = redeemToken(this.deps, CONFIGURATION_ID, request);
+        const { person, holder } = redeemToken(this.deps, CONFIGURATION_ID, request);
         // De uno en uno: cada código de DNI ocupa 64 MiB.
         this.waiting++;
-        const turn = this.last.then(() => this.issue(idNumber, holder)).finally(() => this.waiting--);
+        const turn = this.last.then(() => this.issue(person, holder)).finally(() => this.waiting--);
         this.last = turn.catch(() => {});
         return turn;
     }
 
-    private async issue(idNumber: string, holder: { publicKey: Uint8Array; nonce: string }): Promise<Delivery> {
+    private async issue(person: Person, holder: { publicKey: Uint8Array; nonce: string }): Promise<Delivery> {
         const { organization, residents, certificates, printer } = this.deps;
-        const resident = await residents.find(idNumber);
-        if (!resident) throw new IssuanceError('temporarily_unavailable', 'The resident is gone');
+        const resident = await residents.find(person);
         const { code, name, secretKey } = await readyIssuer(this.deps);
 
         const csv = generateCsv();
@@ -42,7 +41,7 @@ export class IssueCertificateHandler {
         const certificate = { ...unsigned, signature: sign(unsigned.root, secretKey, { context: ROOT_CONTEXT }) };
         const { capturedOn, expiresAt } = certificate;
         const pdf = await printer.print({ resident, issuer: name, csv, capturedOn, expiresAt });
-        await certificates.create(certificate);
+        await certificates.create(toKeep(certificate));
         return { certificate, organism: { code, name }, csv, pdf };
     }
 }

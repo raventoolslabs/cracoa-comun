@@ -37,9 +37,11 @@ el código salen del navegador ni quedan en los registros, y que nada se sale de
 | Una persona de prueba completa la petición con Cl@ve | Navegador, con un Cl@ve simulado: «la cartera confirma…». Con el de verdad, a mano en PRE |
 | Una respuesta alterada, sin firma o firmada por otro se rechaza | `tests/clave.test.ts`: «rejects a response that is altered, unsigned or from someone else» |
 | Un reto repetido, caducado o dirigido a otro servicio se rechaza | `tests/clave.test.ts`: «rejects a response that is repeated, expired, or for another request or service» |
-| Quien cancela, o no está en el padrón, no pide nada | Navegador: «sin identificarse no se pide nada» |
+| Quien cancela no pide nada | Navegador: «sin identificarse no se pide nada» |
 | El código solo vale una vez y en el navegador que empezó | `tests/issuer.test.ts`: «offers it once to who has identified, in the browser that started» |
-| De quien se identifica no queda nada en los registros | Navegador: «ni el DNI ni el código…». `tests/clave.test.ts`: «lets in only the fictional residents, and writes nothing about anyone» |
+| De quien se identifica no queda nada en los registros | Navegador: «ni el DNI ni el código…». `tests/clave.test.ts`: «lets anyone in with their own name, and writes nothing about them» |
+| Entra cualquiera con su certificado, y no se guarda su nombre ni su domicilio | Navegador: «entra cualquiera con su certificado…». `tests/issuer.test.ts`: «keeps neither the CSV, the PDF nor who it is» |
+| El DNI de una firma se borra al anularla | Navegador: «en la red no hay nada personal» |
 
 **A mano, en PRE:** la petición completa con el certificado de pruebas, y que reenviar la misma respuesta se rechaza.
 

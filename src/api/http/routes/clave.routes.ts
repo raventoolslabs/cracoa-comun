@@ -23,9 +23,9 @@ export const claveRoutes = (deps: IssuanceDeps | null) => {
         });
     }
 
-    const { identification, residents } = deps;
+    const { identification } = deps;
     const start = new StartIdentificationHandler(identification);
-    const complete = new CompleteIdentificationHandler({ ...identification, residents });
+    const complete = new CompleteIdentificationHandler(identification);
     // Detrás de #: así no queda en los registros de nadie.
     const back = (c: Context, page: StartPage, result: string) => c.redirect(`/comun/public/${page}#${result}`, 303);
 
@@ -56,7 +56,7 @@ export const claveRoutes = (deps: IssuanceDeps | null) => {
                 } catch (error) {
                     if (!(error instanceof IdentificationError)) throw error;
                     console.warn(`Identification: ${error.message}`);
-                    return back(c, page, `error=${error.reason}`);
+                    return back(c, page, 'error=failed');
                 }
             })
     );

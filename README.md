@@ -4,7 +4,7 @@ App de Cracoa servida bajo `/comun`: backend Hono (`src/`) y web Next (`web/`). 
 agente de Cracoa (ver `CLAUDE.md`).
 
 Es el piloto de [docs/plan-piloto.md](docs/plan-piloto.md): certificados firmados con ML-DSA-65 que se comprueban con
-el CSV sin ver el documento. Laboratorio: personas ficticias y autoridades simuladas, sin validez legal. Las tareas
+el CSV sin ver el documento. Laboratorio con autoridades simuladas, sin validez legal. Las tareas
 están en el proyecto COMUN de Cracoa Proyects.
 
 ## Desarrollo
@@ -260,9 +260,19 @@ formato y las comprobaciones están en [docs/firma.md](docs/firma.md).
 ## Fase 5: identificarse con Cl@ve
 
 `src/infrastructure/clave` envía a la persona a Cl@ve y comprueba la respuesta firmada (SAML 2.0) con `node-saml`. Solo vale si la
-firma la pasarela configurada, contesta a una petición de los últimos 10 minutos que no se ha usado, va dirigida a esta aplicación,
-identifica a alguien con nivel sustancial o alto y esa persona está en el padrón ficticio. De los demás no se guarda ni se
-registra nada.
+firma la pasarela configurada, contesta a una petición de los últimos 10 minutos que no se ha usado, va dirigida a esta aplicación
+e identifica a alguien con nivel sustancial o alto.
+
+**Entra cualquiera con su certificado**, también una persona real. El certificado y la firma llevan el nombre y el DNI o NIE que da
+Cl@ve; el domicilio, la antigüedad y las personas en casa son inventados (`src/infrastructure/residents`). Qué queda de ella:
+
+| Dónde | Qué |
+|---|---|
+| Certificados emitidos | Del nombre, el domicilio y las personas en casa, solo la hoja del árbol. Del DNI o NIE, un código que no se puede probar sin el CSV |
+| Firmas | El DNI o NIE, para poder anularla sin la cartera. Se borra al anularla o, si ha caducado, al arrancar el servidor |
+| La red y los registros | Nada |
+
+Antes de abrirlo a más gente faltan el informe jurídico que pide [el plan](docs/plan-piloto.md) y el alta de un organismo en Cl@ve.
 
 La página recibe un código de un solo uso, y para pedir el certificado hacen falta ese código y la cookie del navegador que empezó:
 quien prepare una petición para que la conteste otra persona no obtiene nada.

@@ -1,8 +1,8 @@
 import type { SealedSeed } from '@comun/core/signing';
 import type { Pending } from './messages.js';
 
-// ponytail: la semilla, sin cifrar, porque pedir y demostrar no lleva contraseña y las personas son ficticias. Lo lee cualquiera con
-// acceso a este perfil del navegador.
+// ponytail: la semilla, sin cifrar, porque pedir y demostrar no lleva contraseña. La lee cualquiera con acceso a este
+// perfil del navegador, y con ella y el código de un certificado puede demostrarlo como suyo.
 const { local, session } = chrome.storage;
 
 /** De donde salen las claves de todos los certificados de esta cartera. Se crea sola la primera vez. */

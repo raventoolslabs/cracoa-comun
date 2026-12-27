@@ -5,7 +5,7 @@ import type { SigningCertificate } from '../../../domain/entities/signing-certif
 interface SigningCertificateRow {
     document_id: string;
     organization: string;
-    id_number: string;
+    id_number: string | null;
     captured_on: number;
     expires_at: Date;
     root: Buffer;
@@ -67,7 +67,8 @@ export class PgSigningCertificateRepository implements SigningCertificateReposit
     ): Promise<void> {
         await this.pool.query(
             `UPDATE app_comun.signing_certificate
-                SET registered_at = COALESCE($3, registered_at), revoked_at = COALESCE($4, revoked_at)
+                SET registered_at = COALESCE($3, registered_at), revoked_at = COALESCE($4, revoked_at),
+                    id_number = CASE WHEN $4::timestamptz IS NULL THEN id_number END
               WHERE organization = $1 AND document_id = $2`,
             [organization, documentId, done.registeredAt, done.revokedAt],
         );

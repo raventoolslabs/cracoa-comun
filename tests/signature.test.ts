@@ -140,7 +140,8 @@ const post = async (path: string, code: string, browser = 'mine') => {
     });
     return { status: response.status, body: await response.json() };
 };
-const identify = (idNumber: string) => deps.identification.identified.issue({ idNumber, browser: 'mine' });
+const identify = (idNumber: string) =>
+    deps.identification.identified.issue({ person: { idNumber, name: 'Elena Ruiz Gómez' }, browser: 'mine' });
 const ask = async (idNumber = ANA) => (await post('/signatures', identify(idNumber))).body;
 const create = async (idNumber = ANA, keys = generateKeyPair()) => {
     const code = readOffer((await ask(idNumber)).offer, ISSUER_URL, SIGNATURE_ID)!;
@@ -254,7 +255,7 @@ describe('the signature of a person', () => {
         assert.equal(readOffer(offer, ISSUER_URL), null);
         const [code, other] = [
             readOffer(offer, ISSUER_URL, SIGNATURE_ID)!,
-            deps.offers.issue({ idNumber: ANA, configuration: 'empadronamiento' }),
+            deps.offers.issue({ person: { idNumber: ANA, name: 'Ana' }, configuration: 'empadronamiento' }),
         ];
         await assert.rejects(claim(ISSUER_URL, code, generateKeyPair().seed), /401/);
         await assert.rejects(claimSignature(ISSUER_URL, other, generateKeyPair()), /401/);

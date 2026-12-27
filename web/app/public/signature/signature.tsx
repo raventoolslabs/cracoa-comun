@@ -60,7 +60,6 @@ export function Signature() {
         const actions: Record<typeof state, ReactNode> = {
             checking: null,
             unidentified: <IdentifyAgain onClick={start} />,
-            unknown: <IdentifyAgain onClick={start} />,
             unavailable: <Button onClick={start}>Volver a intentarlo</Button>,
             waiting: <Button onClick={goTo('identified')}>Cancelar</Button>,
             created: null,
@@ -85,7 +84,10 @@ export function Signature() {
 
             <section className="mt-7 max-w-[620px] rounded-[14px] border border-line bg-surface p-[18px] sm:p-[22px]">
                 {state === 'start' ? (
-                    <Identify onStart={start}>
+                    <Identify
+                        onStart={start}
+                        data="Los verá quien reciba lo que firmes, que es una prueba sin validez legal. Guardamos tu número mientras la firma esté activa, para que puedas anularla."
+                    >
                         Para crear tu firma o anular la que tienes. Tu navegador te pedirá que elijas un certificado.
                     </Identify>
                 ) : (

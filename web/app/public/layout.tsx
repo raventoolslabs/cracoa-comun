@@ -27,9 +27,8 @@ export default function PublicLayout({ children }: Readonly<{ children: React.Re
 
             <footer className="border-t border-line-soft bg-surface">
                 <p className="mx-auto max-w-[784px] group-has-[[data-wide]]/page:max-w-[1056px] px-4 py-6 text-sm leading-relaxed text-ink-mute sm:px-8">
-                    <strong className="font-semibold text-ink">Esto es un laboratorio.</strong> Las personas son
-                    ficticias y los organismos, simulados. Nada de lo que se emite o se comprueba aquí sirve para un
-                    trámite real.
+                    <strong className="font-semibold text-ink">Esto es un laboratorio.</strong> Los organismos son
+                    simulados y nada de lo que se emite o se comprueba aquí sirve para un trámite real.
                 </p>
             </footer>
         </div>

@@ -1,4 +1,5 @@
 import { type CredentialOffer, PRE_AUTHORIZED_CODE, readProof } from '@comun/core/issuance';
+import type { Person } from '../../../domain/entities/certificate.js';
 import { CERTIFICATES } from '../../../domain/entities/registry.js';
 import { IssuanceError, ValidationError } from '../../../domain/errors.js';
 import type { CertificatePrinter } from '../../ports/certificate-printer.port.js';
@@ -13,7 +14,7 @@ import { openKeyOf, publicKeyOf } from '../registry/certification.js';
 
 /** Quién pide y qué: lo que se ofrece para una cosa no sirve para pedir otra. */
 export interface Grant {
-    idNumber: string;
+    person: Person;
     configuration: string;
 }
 
@@ -63,9 +64,8 @@ export const identifiedBy = async (
     browser: string | undefined,
 ) => {
     const identified = identification.identified.take(code);
-    const resident = identified && (await residents.find(identified.idNumber));
-    if (!resident || identified.browser !== browser) throw new ValidationError('Hay que identificarse otra vez.');
-    return { resident, identified };
+    if (!identified || identified.browser !== browser) throw new ValidationError('Hay que identificarse otra vez.');
+    return { resident: await residents.find(identified.person), identified };
 };
 
 export const offerOf = (
@@ -87,5 +87,5 @@ export const redeemToken = (
     const holder = readProof(proof, issuerUrl);
     if (!holder) throw new IssuanceError('invalid_proof');
     if (!nonces.take(holder.nonce)) throw new IssuanceError('invalid_nonce');
-    return { idNumber: tokens.take(token)!.idNumber, holder };
+    return { person: tokens.take(token)!.person, holder };
 };

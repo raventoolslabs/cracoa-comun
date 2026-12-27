@@ -1,3 +1,4 @@
+import type { Person } from '../../../domain/entities/certificate.js';
 import type { IdentityProvider } from '../../ports/identity-provider.port.js';
 import type { OneTimeStore } from '../../ports/one-time-store.port.js';
 
@@ -12,7 +13,7 @@ export interface PendingIdentification {
 }
 
 export interface Identified {
-    idNumber: string;
+    person: Person;
     browser: string;
 }
 

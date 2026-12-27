@@ -6,10 +6,10 @@ export class CreateOfferHandler {
     constructor(private readonly deps: IssuanceDeps) {}
 
     async execute(code: string, browser: string | undefined): Promise<{ resident: Resident; offer: CredentialOffer }> {
-        const { resident } = await identifiedBy(this.deps, code, browser);
+        const { resident, identified } = await identifiedBy(this.deps, code, browser);
         // Mejor saberlo ahora que con la cartera ya abierta.
         await readyIssuer(this.deps);
-        const offer = offerOf(this.deps, { idNumber: resident.idNumber, configuration: CONFIGURATION_ID });
+        const offer = offerOf(this.deps, { person: identified.person, configuration: CONFIGURATION_ID });
         return { resident, offer };
     }
 }

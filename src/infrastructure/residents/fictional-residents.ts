@@ -1,7 +1,7 @@
 import type { Residents } from '../../app/ports/residents.port.js';
-import type { Resident } from '../../domain/entities/certificate.js';
+import type { Person, Resident } from '../../domain/entities/certificate.js';
 
-// Personas inventadas, con números de DNI y NIE de prueba.
+// Personas inventadas, con números de DNI y NIE de prueba. Cada una sirve para probar un caso.
 const RESIDENTS: Resident[] = [
     {
         idNumber: '99999999R',
@@ -35,6 +35,11 @@ const RESIDENTS: Resident[] = [
     },
 ];
 
+// Lo que dice el padrón de los demás. De una persona real solo son suyos el nombre y el DNI o NIE.
+const ANYONE = { address: 'Calle Inventada 1 (dato de prueba)', registeredSince: '20200101', household: 1 };
+
+/** Un padrón inventado en el que está todo el mundo. */
 export class FictionalResidents implements Residents {
-    find = async (idNumber: string) => RESIDENTS.find((resident) => resident.idNumber === idNumber) ?? null;
+    find = async (person: Person): Promise<Resident> =>
+        RESIDENTS.find(({ idNumber }) => idNumber === person.idNumber) ?? { ...person, ...ANYONE };
 }
