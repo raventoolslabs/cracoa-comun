@@ -55,7 +55,6 @@ export function CertificateRequest() {
         const actions: Record<typeof state, ReactNode> = {
             checking: null,
             unidentified: <IdentifyAgain onClick={start} />,
-            unknown: <IdentifyAgain onClick={start} />,
             unavailable: <Button onClick={start}>Volver a intentarlo</Button>,
             waiting: <Button onClick={goTo('identified')}>Cancelar</Button>,
             rejected: <Button onClick={goTo('identified')}>Volver a pedirlo</Button>,
@@ -83,7 +82,10 @@ export function CertificateRequest() {
                         <Button onClick={goTo('start')}>No soy yo</Button>
                     </Person>
                 ) : (
-                    <Identify onStart={start}>
+                    <Identify
+                        onStart={start}
+                        data="Salen en el certificado, que es una prueba sin validez legal. Los demás datos son inventados. Aquí no guardamos ni tu nombre ni tu número."
+                    >
                         Usamos el entorno de pruebas de Cl@ve. Tu navegador te pedirá que elijas un certificado.
                     </Identify>
                 )}

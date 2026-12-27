@@ -25,6 +25,8 @@ SHA-256 en todo: lo acelera RISC Zero, lo trae WebCrypto y lo tiene Solidity. `�
 2. Se rellena con hojas de relleno hasta la siguiente potencia de dos.
 3. Cada nivel se forma por parejas, de izquierda a derecha, hasta la raíz.
 
+El servidor solo guarda la hoja, sin valor ni sal, de `name`, `address` y `household`: así llega a la raíz sin saber quién es.
+
 Un **camino** es la lista de hermanos desde la hoja hasta la raíz. El índice de la hoja dice el lado: si su bit `i`
 es 0, en el nivel `i` la hoja va a la izquierda.
 

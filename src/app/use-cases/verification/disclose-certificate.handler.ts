@@ -16,8 +16,8 @@ export const openCertificate = async (
     access: string,
 ): Promise<Certificate | null> => {
     const found = await certificates.find(organization, documentId);
-    const code = found?.fields.find(({ key }) => key === 'dni_code');
-    return code && sameText(accessOf(code.value), access) ? found : null;
+    const code = found?.fields.find(({ key }) => key === 'dni_code')?.value;
+    return code && sameText(accessOf(code), access) ? found : null;
 };
 
 /** El municipio y el código del DNI, con lo justo para llegar a la raíz. El resultado lo decide quien comprueba. */

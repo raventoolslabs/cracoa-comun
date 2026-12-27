@@ -11,7 +11,6 @@ import type { Identified, PendingIdentification } from '../src/app/use-cases/ide
 import type { IssuanceDeps } from '../src/app/use-cases/issuance/issuer.js';
 import { ClaveAdapter } from '../src/infrastructure/clave/clave.adapter.js';
 import { MemoryOneTimeStore } from '../src/infrastructure/memory/one-time-store.js';
-import { FictionalResidents } from '../src/infrastructure/residents/fictional-residents.js';
 
 const GATEWAY = 'https://clave.example.org';
 const RETURN_URL = 'https://comun.example.org/comun/api/public/clave/response';
@@ -27,6 +26,7 @@ const provider = new ClaveAdapter({
     returnUrl: RETURN_URL,
 });
 
+let identified: MemoryOneTimeStore<Identified>;
 let app: ReturnType<typeof createApp>;
 let logged: string[];
 
@@ -36,12 +36,13 @@ beforeEach((test) => {
     for (const level of ['log', 'warn', 'error'] as const) {
         mock.method(console, level, (...args: unknown[]) => void logged.push(args.map(String).join(' ')));
     }
+    identified = new MemoryOneTimeStore<Identified>(300);
     const identification = {
         provider,
         pending: new MemoryOneTimeStore<PendingIdentification>(600),
-        identified: new MemoryOneTimeStore<Identified>(300),
+        identified,
     };
-    const issuance = { identification, residents: new FictionalResidents() } as unknown as IssuanceDeps;
+    const issuance = { identification } as unknown as IssuanceDeps;
     app = createApp({ issuance } as AppDeps);
 });
 
@@ -184,13 +185,19 @@ describe('identifying with Cl@ve', () => {
         assert.equal(await respond(success + cancelled, relay), FAILED);
     });
 
-    it('lets in only the fictional residents, and writes nothing about anyone', async () => {
+    it('lets anyone in with their own name, and writes nothing about them', async () => {
         const { answer, relay } = await start();
-        assert.equal(await respond(signed({ ...answer, idNumber: '12345678Z' }), relay), '#error=unknown');
-        const failed = await start();
-        await respond(signed({ ...failed.answer, level: 'low' }), failed.relay);
+        const back = await respond(signed({ ...answer, idNumber: '12345678Z', name: 'ELENA  RUIZ GÓMEZ' }), relay);
+        assert.deepEqual(identified.take(back.replace('#code=', ''))!.person, {
+            idNumber: '12345678Z',
+            name: 'ELENA RUIZ GÓMEZ',
+        });
+        for (const wrong of [{ level: 'low' }, { name: ' ' }]) {
+            const failed = await start();
+            assert.equal(await respond(signed({ ...failed.answer, ...wrong }), failed.relay), FAILED);
+        }
         assert.equal(logged.length, 2);
-        assert.doesNotMatch(logged.join('\n'), /12345678Z|99999999R|saml/i);
+        assert.doesNotMatch(logged.join('\n'), /12345678Z|99999999R|elena|saml/i);
     });
 });
 

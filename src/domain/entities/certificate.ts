@@ -1,15 +1,28 @@
 import { documentIdOf } from '@comun/core/csv';
-import { type CertificateKey, createFields, dniCode, type Field, holderAccessOf, rootOf } from '@comun/core/disclosure';
+import {
+    type CertificateKey,
+    createFields,
+    dniCode,
+    type Field,
+    hide,
+    type HiddenField,
+    holderAccessOf,
+    rootOf,
+} from '@comun/core/disclosure';
 import { dayOf } from '@comun/core/residence';
 import { fingerprintOf } from '@comun/core/x509';
 import { isoDay } from './announcement.js';
 import { startOfDay } from './registry.js';
 
-/** Una persona del padrón ficticio. */
-export interface Resident {
+/** Quien se ha identificado: puede ser una persona real. */
+export interface Person {
     /** DNI o NIE, ya normalizado. */
     idNumber: string;
     name: string;
+}
+
+/** Una persona, con lo que dice de ella el padrón ficticio. */
+export interface Resident extends Person {
     address: string;
     /** YYYYMMDD */
     registeredSince: string;
@@ -25,7 +38,7 @@ export interface Certificate {
     /** YYYYMMDD, como en la red. */
     capturedOn: number;
     expiresAt: Date;
-    fields: Field<CertificateKey>[];
+    fields: (Field<CertificateKey> | HiddenField<CertificateKey>)[];
     /**
      * El nonce con el que se pidió, del que la cartera saca otra vez su clave, y lo que hay que saber para recibirlo. null en los
      * anteriores a la versión 3 de la cartera.
@@ -35,6 +48,20 @@ export interface Certificate {
     signature: Uint8Array;
     registeredAt: Date | null;
 }
+
+/** El que recibe la persona, con todos sus datos. */
+export interface IssuedCertificate extends Certificate {
+    fields: Field<CertificateKey>[];
+}
+
+// Ninguna comprobación los usa.
+const NOT_KEPT: CertificateKey[] = ['name', 'address', 'household'];
+
+/** Lo que se guarda: sin los datos que dicen quién es. */
+export const toKeep = (certificate: IssuedCertificate): Certificate => ({
+    ...certificate,
+    fields: certificate.fields.map((field) => (NOT_KEPT.includes(field.key) ? hide(field) : field)),
+});
 
 const MUNICIPALITY = 'Madrid';
 const VALID_DAYS = 90;
@@ -64,7 +91,7 @@ export const newCertificate = async (
         organization: string;
         organism: string;
     },
-): Promise<Omit<Certificate, 'signature'>> => {
+): Promise<Omit<IssuedCertificate, 'signature'>> => {
     const capturedOn = dayOf(now);
     const fields = createFields({
         name: resident.name,

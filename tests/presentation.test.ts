@@ -94,7 +94,7 @@ describe('presenting a certificate', () => {
         }
         const [, payload] = body.proof.split('.');
         const seen = JSON.stringify(body) + Buffer.from(payload, 'base64url').toString();
-        const code = saved.fields.find(({ key }) => key === 'dni_code')!.value;
+        const code = saved.fields.find(({ key }) => key === 'dni_code')!.value!;
         for (const secret of ['Ana', 'Mayor', ANA.idNumber, csv, holderNonce, code]) assert.ok(!seen.includes(secret));
     });
 

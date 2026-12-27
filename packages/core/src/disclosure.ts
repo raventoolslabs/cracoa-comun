@@ -25,6 +25,13 @@ export interface Field<K extends string = string> {
     salt: Uint8Array;
 }
 
+/** Un dato del que solo se guarda su hoja: el árbol sigue entero y el valor no se puede recuperar. */
+export interface HiddenField<K extends string = string> {
+    key: K;
+    leaf: Uint8Array;
+    value?: undefined;
+}
+
 /** Un dato con lo que hace falta para llegar a la raíz sin ver los demás. */
 export interface Disclosure<K extends string = string> extends Field<K> {
     index: number;
@@ -46,9 +53,8 @@ const leaf = ({ key, value, salt }: Field): Uint8Array => {
 };
 
 /** Todos los niveles, de las hojas a la raíz. */
-const levelsOf = (fields: readonly Field[]): Uint8Array[][] => {
-    if (fields.length === 0) throw new Error('A tree needs at least one field');
-    const leaves = fields.map(leaf);
+const levelsOf = (leaves: Uint8Array[]): Uint8Array[][] => {
+    if (leaves.length === 0) throw new Error('A tree needs at least one field');
     while (!Number.isInteger(Math.log2(leaves.length))) leaves.push(PADDING);
 
     const levels = [leaves];
@@ -67,15 +73,21 @@ export const createFields = (values: Record<CertificateKey, string>): Field<Cert
         salt: crypto.getRandomValues(new Uint8Array(SALT_LENGTH)),
     }));
 
-export const rootOf = (fields: readonly Field[]): Uint8Array => levelsOf(fields).at(-1)![0];
+export const rootOf = (fields: readonly Field[]): Uint8Array => levelsOf(fields.map(leaf)).at(-1)![0];
+
+export const hide = <K extends string>(field: Field<K>): HiddenField<K> => ({ key: field.key, leaf: leaf(field) });
 
 /** Solo los datos pedidos, cada uno con su camino. */
-export const disclose = <K extends string>(fields: readonly Field<K>[], keys: readonly K[]): Disclosure<K>[] => {
-    const levels = levelsOf(fields);
+export const disclose = <K extends string>(
+    fields: readonly (Field<K> | HiddenField<K>)[],
+    keys: readonly K[],
+): Disclosure<K>[] => {
+    const levels = levelsOf(fields.map((field) => ('leaf' in field ? field.leaf : leaf(field))));
     return keys.map((key) => {
         const index = fields.findIndex((field) => field.key === key);
-        if (index < 0) throw new Error(`Unknown field ${key}`);
-        return { ...fields[index], index, path: levels.slice(0, -1).map((level, i) => level[(index >> i) ^ 1]) };
+        const field = fields[index];
+        if (!field || 'leaf' in field) throw new Error(`Unknown field ${key}`);
+        return { ...field, index, path: levels.slice(0, -1).map((level, i) => level[(index >> i) ^ 1]) };
     });
 };
 

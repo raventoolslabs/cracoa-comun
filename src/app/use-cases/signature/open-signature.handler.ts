@@ -20,7 +20,7 @@ export class OpenSignatureHandler {
         return {
             resident,
             current: current && current.expiresAt > new Date() ? current : null,
-            offer: offerOf(this.deps, { idNumber: resident.idNumber, configuration: SIGNATURE_ID }),
+            offer: offerOf(this.deps, { person: identified.person, configuration: SIGNATURE_ID }),
             revocation: identification.identified.issue(identified),
         };
     }

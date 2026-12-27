@@ -1,7 +1,10 @@
-import type { CertificateKey } from '@comun/core/disclosure';
+import type { CertificateKey, Field, HiddenField } from '@comun/core/disclosure';
 import pg from 'pg';
 import type { CertificateRepository } from '../../../app/ports/certificate.repository.js';
 import type { Certificate } from '../../../domain/entities/certificate.js';
+
+/** En base64: con la sal o, si el dato no se guarda, con su hoja. */
+type KeptField = { key: CertificateKey; value: string; salt: string } | { key: CertificateKey; leaf: string };
 
 interface CertificateRow {
     document_id: string;
@@ -9,7 +12,7 @@ interface CertificateRow {
     organism: string;
     captured_on: number;
     expires_at: Date;
-    fields: { key: CertificateKey; value: string; salt: string }[];
+    fields: KeptField[];
     holder_nonce: string | null;
     holder_access: string | null;
     root: Buffer;
@@ -20,13 +23,21 @@ interface CertificateRow {
 const COLUMNS =
     'document_id, organization, organism, captured_on, expires_at, fields, holder_nonce, holder_access, root, signature, registered_at';
 
+const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'base64'));
+
+const toField = (field: KeptField): Field<CertificateKey> | HiddenField<CertificateKey> =>
+    'leaf' in field ? { key: field.key, leaf: bytes(field.leaf) } : { ...field, salt: bytes(field.salt) };
+const toKept = (field: Field<CertificateKey> | HiddenField<CertificateKey>): KeptField =>
+    'leaf' in field ? { key: field.key, leaf: base64(field.leaf) } : { ...field, salt: base64(field.salt) };
+
 const toCertificate = (row: CertificateRow): Certificate => ({
     documentId: row.document_id,
     organization: row.organization,
     organism: row.organism,
     capturedOn: row.captured_on,
     expiresAt: row.expires_at,
-    fields: row.fields.map(({ salt, ...field }) => ({ ...field, salt: new Uint8Array(Buffer.from(salt, 'base64')) })),
+    fields: row.fields.map(toField),
     holder: row.holder_nonce && row.holder_access ? { nonce: row.holder_nonce, access: row.holder_access } : null,
     root: new Uint8Array(row.root),
     signature: new Uint8Array(row.signature),
@@ -37,10 +48,6 @@ export class PgCertificateRepository implements CertificateRepository {
     constructor(private readonly pool: pg.Pool) {}
 
     async create(certificate: Certificate): Promise<void> {
-        const fields = certificate.fields.map(({ salt, ...field }) => ({
-            ...field,
-            salt: Buffer.from(salt).toString('base64'),
-        }));
         await this.pool.query(
             `INSERT INTO app_comun.certificate
                  (document_id, organization, organism, captured_on, expires_at, fields, holder_nonce, holder_access, root,
@@ -52,7 +59,7 @@ export class PgCertificateRepository implements CertificateRepository {
                 certificate.organism,
                 certificate.capturedOn,
                 certificate.expiresAt,
-                JSON.stringify(fields),
+                JSON.stringify(certificate.fields.map(toKept)),
                 certificate.holder?.nonce,
                 certificate.holder?.access,
                 certificate.root,

@@ -4,8 +4,8 @@ import { startsOn } from './certificate.js';
 export interface SigningCertificate {
     documentId: string;
     organization: string;
-    /** El DNI o NIE: hace falta para anularlo sin la cartera. */
-    idNumber: string;
+    /** El DNI o NIE: hace falta para anularlo sin la cartera. null, si ya está anulado o ha caducado. */
+    idNumber: string | null;
     /** YYYYMMDD, como en la red. */
     capturedOn: number;
     expiresAt: Date;

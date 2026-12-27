@@ -37,8 +37,11 @@ la aceptación en un navegador, con una red y una base desechables.
 
 Piloto de una infraestructura de confianza poscuántica para lo público: un organismo emite un certificado firmado con
 ML-DSA-65 y cualquiera comprueba un dato suyo con el CSV y el DNI o NIE, sin ver el documento. Primer caso: «empadronada
-en Madrid». El plan completo está en [docs/plan-piloto.md](docs/plan-piloto.md). **Es un laboratorio: personas
-ficticias, autoridades simuladas, «PRUEBA, SIN VALIDEZ LEGAL» siempre a la vista.**
+en Madrid». El plan completo está en [docs/plan-piloto.md](docs/plan-piloto.md). **Es un laboratorio:
+autoridades simuladas, «PRUEBA, SIN VALIDEZ LEGAL» siempre a la vista.**
+
+- **Puede entrar una persona real** con su certificado (Cl@ve). Son suyos el nombre y el DNI o NIE; lo demás del padrón es inventado.
+  En la base no queda su nombre, y su DNI, solo mientras tiene una firma activa. En tests, código y documentos, solo personas ficticias.
 
 - **Zonas**: la administración (organismos, claves, entidades certificadoras, boletín) va en `/comun` con sesión de
   Cracoa; la zona pública (verificador, boletín, registro, emisión con Cl@ve de pruebas) en su

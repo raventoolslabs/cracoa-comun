@@ -4,24 +4,23 @@ import { Badge, Button, type OutcomeProps } from '@comun/ui/components';
 import type { Identified } from '../../lib/wallet';
 import clave from './clave.png';
 
-/** Lo que trae la vuelta de Cl@ve: el código, o por qué no lo hay. null, si no se viene de allí. */
-export const returnFromClave = (): { code: string } | 'unidentified' | 'unknown' | null => {
+/** Lo que trae la vuelta de Cl@ve: el código, si se ha identificado. null, si no se viene de allí. */
+export const returnFromClave = (): { code: string } | 'unidentified' | null => {
     const result = new URLSearchParams(window.location.hash.slice(1));
-    const [code, error] = [result.get('code'), result.get('error')];
-    if (!code && !error) return null;
+    const code = result.get('code');
+    if (!code && !result.has('error')) return null;
     // El código solo vale una vez: al recargar se empieza de nuevo.
     window.history.replaceState(null, '', window.location.pathname);
-    if (code) return { code };
-    return error === 'unknown' ? 'unknown' : 'unidentified';
+    return code ? { code } : 'unidentified';
 };
 
-export const Identify = ({ children, onStart }: { children: string; onStart: () => void }) => (
+/** `data`, qué se hace con los datos de quien entra: puede ser una persona real. */
+export const Identify = ({ children, data, onStart }: { children: string; data: string; onStart: () => void }) => (
     <>
         <h2 className="text-lg font-semibold">Primero, identifícate</h2>
         <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">{children}</p>
         <p className="mt-4 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm leading-relaxed text-warning">
-            <strong className="font-semibold">Entra solo con el certificado de pruebas.</strong> No uses el tuyo ni tu
-            DNI: esto es un laboratorio y solo conoce a personas ficticias.
+            <strong className="font-semibold">Entras con tu nombre y tu DNI o NIE.</strong> {data}
         </p>
         <div className="mt-[18px] flex *:h-12 max-sm:*:flex-1">
             <Button variant="clave" onClick={onStart}>
@@ -76,10 +75,7 @@ export const IdentifyAgain = ({ onClick }: { onClick: () => void }) => (
     </Button>
 );
 
-export const IDENTIFICATION: Record<
-    'checking' | 'unidentified' | 'unknown' | 'unavailable',
-    Omit<OutcomeProps, 'action'>
-> = {
+export const IDENTIFICATION: Record<'checking' | 'unidentified' | 'unavailable', Omit<OutcomeProps, 'action'>> = {
     checking: {
         tone: 'neutral',
         icon: 'clock',
@@ -91,12 +87,6 @@ export const IDENTIFICATION: Record<
         icon: 'cross',
         title: 'No hemos podido comprobar quién eres',
         text: 'Cl@ve no lo ha confirmado, o ha pasado demasiado tiempo. No se ha pedido nada.',
-    },
-    unknown: {
-        tone: 'warning',
-        icon: 'ban',
-        title: 'No estás en el padrón de pruebas',
-        text: 'Aquí solo hay personas ficticias. No hemos guardado tus datos. Vuelve a entrar con el certificado de pruebas.',
     },
     unavailable: {
         tone: 'danger',

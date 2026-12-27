@@ -40,7 +40,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_announcement_number
     ON app_comun.announcement (organization, (captured_on / 10000), number);
 
 -- Los certificados emitidos. El CSV y el PDF solo los tiene la persona, y del DNI o NIE solo queda su código, que no se
--- puede probar sin el CSV: un volcado de esta tabla no sirve para comprobar ninguno.
+-- puede probar sin el CSV: un volcado de esta tabla no sirve para comprobar ninguno. Del nombre y el domicilio, solo su hoja.
 CREATE TABLE IF NOT EXISTS app_comun.certificate (
     document_id CHAR(30) PRIMARY KEY,
     organization VARCHAR(40) NOT NULL,
@@ -77,3 +77,8 @@ CREATE TABLE IF NOT EXISTS app_comun.signing_certificate (
 -- Una firma por persona.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_signing_certificate_person
     ON app_comun.signing_certificate (organization, id_number) WHERE revoked_at IS NULL;
+
+-- El DNI o NIE se borra cuando ya no hace falta: al anularla, y al arrancar si ha caducado.
+ALTER TABLE app_comun.signing_certificate ALTER COLUMN id_number DROP NOT NULL;
+UPDATE app_comun.signing_certificate SET id_number = NULL
+ WHERE id_number IS NOT NULL AND (revoked_at IS NOT NULL OR expires_at < CURRENT_TIMESTAMP);
