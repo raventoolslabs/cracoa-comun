@@ -1,8 +1,8 @@
-import type { AnswerMessage, RequestMessage } from './messages.js';
+import type { AnswerMessage, RequestMessage, UpdateMessage } from './messages.js';
 
 // Aislado de la página: solo pasa mensajes. Quién los manda y qué piden lo comprueba background.ts.
 (() => {
-    const types: RequestMessage['type'][] = ['receive', 'present', 'createSignature'];
+    const types: (RequestMessage | UpdateMessage)['type'][] = ['receive', 'present', 'createSignature', 'update'];
     window.addEventListener('message', ({ source, data }: MessageEvent<RequestMessage>) => {
         if (source !== window || !types.includes(data?.type)) return;
         const { type, id, request } = data;

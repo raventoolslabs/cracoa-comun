@@ -201,6 +201,15 @@ Se instala desde `/comun/public/wallet`, que da el zip y los pasos: en Windows y
 una extensión de fuera de su tienda. El zip lo crea `pnpm --filter extension build` en `web/public/public`, y la imagen de
 la web lo compila para el `COMUN_PUBLIC_URL` del despliegue.
 
+**Se actualiza con un botón** (`extension/src/update.ts`). Al instalarla se elige una vez su carpeta. Después, al abrirla compara su versión
+con la de `cartera-comun.json`, que se crea junto al zip; si hay otra posterior, la descarga, la escribe en esa carpeta y se reinicia.
+
+- **Para sacar una versión**, sube `version` en `extension/package.json`. Sin eso, nadie recibe el cambio.
+- **Se fía de lo que sirve nuestra web:** quien la controle puede cambiar la cartera de quien pulse el botón. El zip no va firmado.
+- **Desde la página** («Actualizar la cartera»), Chrome suele pedir un segundo clic, ya en la cartera. Antes de Chrome 127 se abre en una
+  pestaña.
+- **Las anteriores a la 0.4** no tienen el botón: hay que descargar el zip y sustituir la carpeta una última vez.
+
 Para desarrollar, carga la carpeta `extension/dist` en `chrome://extensions`:
 
 - **El dominio** queda fijo al compilar, y la cartera no actúa en ningún otro. Sin `COMUN_PUBLIC_URL`, ni en el entorno ni

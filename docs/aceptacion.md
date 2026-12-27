@@ -62,4 +62,5 @@ el código salen del navegador ni quedan en los registros, y que nada se sale de
 | De una firma, en la red solo queda la raíz | Navegador: «en la red no hay nada personal» |
 | El sello de tiempo es estándar | `packages/core/tests/timestamp.test.ts`: «is valid for OpenSSL», con OpenSSL 3.5 |
 | Se rechaza el sello de otra firma, el de un organismo que no sella y el de una clave revocada | `packages/core/tests/timestamp.test.ts` |
+| La cartera se actualiza con un botón, y si falla la descarga sigue la que había | Navegador: «la cartera se actualiza con un botón…», con una carpeta simulada. Elegir la de verdad y el reinicio, a mano |
 | Quien pone la fecha no recibe la firma ni el documento | `tests/timestamp.test.ts`: «puts the date on a signature, from its imprint alone» |

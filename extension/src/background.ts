@@ -1,8 +1,10 @@
 import { ISSUER_URL, PUBLIC_URL } from './config.js';
 import { CONFIGURATION_ID, SIGNATURE_ID } from '@comun/core/issuance';
 import { readOffer } from './issuance.js';
-import type { AnswerMessage, Pending, RequestMessage } from './messages.js';
+import type { AnswerMessage, Pending, RequestMessage, UpdateMessage } from './messages.js';
 import { readRequest } from './presentation.js';
+import { saveUpdateTab, takeUpdated } from './storage.js';
+import { savedFolder } from './update.js';
 
 const { session } = chrome.storage;
 
@@ -47,11 +49,22 @@ const open = async (message: RequestMessage, tabId: number) => {
     }
 };
 
-chrome.runtime.onMessage.addListener((message: RequestMessage | AnswerMessage, sender) => {
+/** La cartera, como si se pulsara su icono. */
+const openWallet = () =>
+    // Hasta Chrome 127 no se puede abrir desde aquí.
+    chrome.action.openPopup().catch(() => chrome.tabs.create({ url: 'index.html' }));
+
+const openUpdate = async (tabId: number) => {
+    await saveUpdateTab(tabId);
+    await openWallet();
+};
+
+chrome.runtime.onMessage.addListener((message: RequestMessage | UpdateMessage | AnswerMessage, sender) => {
     if (message.type !== 'answer') {
         // El permiso de Chrome no distingue puertos, y un marco dentro de otra página no puede pedir nada.
         const allowed = sender.origin === new URL(PUBLIC_URL).origin && sender.frameId === 0;
-        if (allowed && sender.tab?.id !== undefined) void open(message, sender.tab.id);
+        if (!allowed || sender.tab?.id === undefined) return;
+        void (message.type === 'update' ? openUpdate(sender.tab.id) : open(message, sender.tab.id));
     } else if (sender.origin === new URL(chrome.runtime.getURL('')).origin) {
         void pendingRequest().then((pending) => {
             if (pending?.id === message.id) return settle(pending, message.answer);
@@ -63,4 +76,18 @@ chrome.runtime.onMessage.addListener((message: RequestMessage | AnswerMessage, s
 chrome.windows.onRemoved.addListener(async (windowId) => {
     const pending = await pendingRequest();
     if (pending?.windowId === windowId) await settle(pending, 'rejected');
+});
+
+chrome.runtime.onInstalled.addListener(async () => {
+    const { updated } = await chrome.storage.local.get<{ updated?: number | 'wallet' }>('updated');
+    if (typeof updated === 'number') {
+        // La página de la web sigue hablando con la versión anterior.
+        await takeUpdated();
+        await chrome.tabs.reload(updated).catch(() => {});
+    } else if (updated) {
+        // Lo dice ella, y lo borra.
+        await openWallet();
+    } else if (!(await savedFolder())) {
+        await chrome.tabs.create({ url: 'index.html#folder' });
+    }
 });

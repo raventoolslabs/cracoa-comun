@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import wallet from './package.json' with { type: 'json' };
 
 // Pública. Fija el identificador de la extensión: sin ella sale de la ruta de la carpeta, y al moverla Chrome la tomaría por
 // otra y se perdería la identidad.
@@ -18,7 +19,7 @@ const manifest = (publicUrl: string): Plugin => ({
             key: KEY,
             name: 'Cartera Común (prueba, sin validez legal)',
             description: 'Pide y demuestra certificados simulados de Cracoa Común, y guarda tu firma.',
-            version: '0.3.0',
+            version: wallet.version,
             minimum_chrome_version: '120',
             icons: { 128: 'icon-128.png' },
             action: { default_title: 'Cartera Común', default_popup: 'index.html' },

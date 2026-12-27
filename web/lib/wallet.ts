@@ -17,6 +17,8 @@ declare global {
             receive(offer: CredentialOffer): Promise<Receipt>;
             present(request: PresentationRequest): Promise<Presented>;
             createSignature(offer: CredentialOffer): Promise<Created>;
+            /** Desde la 0.4. Al acabar, recarga la página. */
+            update?(): void;
         };
     }
 }
