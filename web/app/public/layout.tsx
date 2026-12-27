@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ComunIcon, Pill } from '@comun/ui/components';
+import { ComunIcon } from '@comun/ui/components';
 import { Nav } from './nav';
 
 export default function PublicLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -14,8 +14,7 @@ export default function PublicLayout({ children }: Readonly<{ children: React.Re
                         <ComunIcon />
                         Cracoa Común
                     </Link>
-                    <Nav className="mr-5 hidden gap-7 text-sm sm:flex" />
-                    <Pill tone="warning">Prueba, sin validez legal</Pill>
+                    <Nav className="hidden gap-7 text-sm sm:flex" />
                 </div>
                 <Nav className="flex gap-[13px] border-t border-line-soft px-4 text-sm sm:hidden" />
             </header>

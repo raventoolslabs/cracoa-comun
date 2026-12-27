@@ -5,7 +5,7 @@ import type { AnswerMessage, RequestMessage, UpdateMessage } from './messages.js
 // lo que declarase fuera sería global.
 (() => {
     // Aquí no se puede importar.
-    const version: typeof WALLET_VERSION = 3;
+    const version: typeof WALLET_VERSION = 4;
     const ask = (type: RequestMessage['type']) => (request: unknown) =>
         new Promise((resolve) => {
             const id = crypto.randomUUID();

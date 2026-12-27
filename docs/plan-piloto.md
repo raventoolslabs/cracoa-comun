@@ -20,7 +20,7 @@ El boletín y el empadronamiento son los dos primeros casos, elegidos para demos
 
 El piloto demostrará que un organismo puede emitir un certificado firmado con ML-DSA-65 y que cualquiera puede comprobar un dato suyo con el CSV (Código Seguro de Verificación) y el DNI o NIE, sin ver el documento. El primer caso es «empadronada en Madrid». Es un proyecto experimental para la administración pública, con colaboración privada.
 
-- **La wallet confirma la petición y no guarda el certificado.** Solo tiene la identidad de la persona; el PDF se descarga. Lo firma el organismo, nunca la persona titular.
+- **La wallet confirma la petición y no guarda el certificado.** Solo tiene identidades, cada una con su firma y cifrada con su contraseña; el PDF se descarga. Lo firma el organismo, nunca la persona titular.
 - **El CSV confirma un dato sin enseñar el documento.** La divulgación selectiva muestra solo el dato pedido. Para condiciones, como «más de 3 años empadronada», se explora una prueba STARK ligera.
 - **La blockchain deja constancia.** Cada documento tiene un NFT institucional, no transferible, con metadatos del ENI y sin datos personales.
 - **La autoridad emisora es simulada.** Actuamos como si fuéramos un organismo y un prestador certificado, dentro de un laboratorio y sin validez legal.
@@ -279,6 +279,7 @@ El mayor riesgo es legal: la [Ley 39/2015](https://www.boe.es/buscar/act.php?id=
 | Otra persona copia el CSV y lo presenta como suyo | El DNI debe coincidir y quien verifica comprueba la identidad; en el modo anónimo, la wallet firma un reto |
 | Quien tiene el CSV prueba todos los DNI hasta acertar | El servidor solo da el código del DNI a quien ya acierta, y corta a quien falla muchas veces; Argon2 encarece cada intento |
 | Los metadatos públicos señalan a alguien en un municipio pequeño | Tipo documental genérico, solo el día y registro por lotes |
+| Quien consigue el archivo `.ide` de una cartera prueba contraseñas sin límite | Cada intento es lento (Argon2id) y la cartera lo avisa al exportar; se corta anulando la firma con Cl@ve |
 | Un QR falso lleva a una web que siempre dice «válido» | Dirección escrita en el PDF; quien verifica a menudo entra por su cuenta |
 | La etapa 1 sigue usando ECDSA internamente | Aceptado en el laboratorio; la fase 7 lo sustituye por ML-DSA |
 | Quien opera la red puede rehacerla y cambiar las fechas de registro | Aceptado en el laboratorio, donde los cuatro validadores son nuestros; en un sistema real, validadores de varias administraciones o un sello de tiempo cualificado |

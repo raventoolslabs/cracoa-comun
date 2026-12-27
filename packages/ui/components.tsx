@@ -80,6 +80,7 @@ export const ComunIcon = () => (
 );
 
 const ICONS = {
+    left: 'M15 6l-6 6 6 6',
     right: 'M9 6l6 6-6 6',
     down: 'M6 9l6 6 6-6',
     check: 'M5 12.5l4.5 4.5L19 7.5',
@@ -99,21 +100,26 @@ export const Icon = ({ name, size = 18 }: { name: keyof typeof ICONS; size?: num
 );
 
 const INPUT =
-    'w-full rounded-[10px] border border-line bg-canvas px-3 text-ink placeholder:text-ink-mute focus:border-brand focus:outline-none aria-invalid:border-danger';
+    'w-full rounded-[10px] border border-line bg-canvas px-3 text-ink placeholder:text-ink-mute focus:border-brand focus:outline-none [&[readonly]]:bg-surface-2 aria-invalid:border-danger';
 const CONTROL = `h-10 text-sm ${INPUT}`;
 const LARGE = `h-12 text-base ${INPUT}`;
 
-/** Un campo de formulario con su etiqueta. Con options, un desplegable; con code, para copiar un código a mano. */
+/**
+ * Un campo de formulario con su etiqueta. Con options, un desplegable; con code, para copiar un código a mano; con large, del
+ * alto de los de contraseña.
+ */
 export function Field({
     label,
     hint,
     options,
     code,
+    large,
     ...props
 }: {
     label: string;
     hint?: string;
     code?: boolean;
+    large?: boolean;
     options?: readonly { value: string; label: string }[];
 } & React.InputHTMLAttributes<HTMLInputElement>) {
     const id = useId();
@@ -137,7 +143,7 @@ export function Field({
                     id={id}
                     aria-describedby={described}
                     {...(code && { autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false })}
-                    className={`${code ? `font-mono ${LARGE}` : props.type === 'password' ? LARGE : CONTROL} file:mr-3 file:h-full file:border-0 file:bg-transparent file:p-0 file:text-sm file:font-medium file:text-brand`}
+                    className={`${code ? `font-mono ${LARGE}` : large || props.type === 'password' ? LARGE : CONTROL} file:mr-3 file:h-full file:border-0 file:bg-transparent file:p-0 file:text-sm file:font-medium file:text-brand`}
                     {...props}
                 />
             )}

@@ -1,4 +1,4 @@
-import type { Created, PresentationRequest, Presented, Receipt } from '@comun/core/issuance';
+import type { Created, OfferRequest, PresentationRequest, Presented, Receipt } from '@comun/core/issuance';
 
 /** De la página a la extensión: pedir un certificado, demostrar uno o crear la firma. `request`, sin comprobar. */
 export interface RequestMessage {
@@ -21,7 +21,7 @@ export interface AnswerMessage {
 
 /** La petición que espera respuesta, en chrome.storage.session: Chrome para background.ts cuando está inactivo. */
 export type Pending = { id: string; tabId: number; windowId?: number } & (
-    | { type: 'receive'; code: string }
+    | { type: 'receive'; code: string; person: OfferRequest['person'] }
     | { type: 'createSignature'; code: string }
     | { type: 'present'; request: PresentationRequest }
 );

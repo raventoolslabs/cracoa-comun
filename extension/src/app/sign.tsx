@@ -1,10 +1,13 @@
 import { Alert, Button, ButtonLink, Field, Heading, Outcome } from '@comun/ui/components';
-import { type DragEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { PUBLIC_URL, SIGNATURE_URL } from '../config.js';
 import { inspectPdf, type PdfProblem } from '../pdf.js';
-import { type Signature, signWithPassword } from '../signature.js';
+import type { Open } from '../identity.js';
+import { signWithPassword } from '../signature.js';
+import { PickFile } from './pick-file.js';
 import { Tab } from './pieces.js';
-import { useSignature } from './use-signature.js';
+import { Unlock } from './unlock.js';
+import { useActive, useOpen } from './use-open.js';
 
 interface Chosen {
     bytes: Uint8Array;
@@ -17,11 +20,16 @@ type Result = { name: string } | 'failed' | 'revoked';
 
 /** Firmar un PDF: el documento y la contraseña no salen de aquí. */
 export function Sign() {
-    const signature = useSignature();
+    const open = useOpen();
+    if (open === undefined) return null;
+    return open ? <SignAs open={open} /> : <Unlock />;
+}
+
+function SignAs({ open }: { open: Open }) {
+    const active = useActive(open);
     const [chosen, setChosen] = useState<Chosen | null>(null);
     const [result, setResult] = useState<Result | null>(null);
 
-    if (signature === undefined) return null;
     if (result === 'failed') {
         return (
             <Tab>
@@ -35,7 +43,7 @@ export function Sign() {
             </Tab>
         );
     }
-    if (signature && result && result !== 'revoked') {
+    if (result && result !== 'revoked') {
         const another = () => {
             setResult(null);
             setChosen(null);
@@ -52,17 +60,17 @@ export function Sign() {
             </Tab>
         );
     }
-    if (!signature || result === 'revoked') {
+    if (!active || result === 'revoked') {
         return (
             <Tab>
                 <Outcome
                     tone="warning"
                     icon="ban"
                     title="No tienes una firma activa"
-                    text="No la has creado todavía, la has anulado o ha caducado. Crea una para firmar documentos."
+                    text="La has anulado o ha caducado. Crea otra para firmar documentos."
                     action={
                         <ButtonLink variant="primary" href={SIGNATURE_URL}>
-                            Crear mi firma
+                            Crear otra firma
                         </ButtonLink>
                     }
                 />
@@ -72,7 +80,7 @@ export function Sign() {
     return (
         <Tab>
             {chosen ? (
-                <Confirm chosen={chosen} signature={signature} onChange={() => setChosen(null)} onDone={setResult} />
+                <Confirm chosen={chosen} id={open.id} onChange={() => setChosen(null)} onDone={setResult} />
             ) : (
                 <Pick onPick={setChosen} />
             )}
@@ -90,20 +98,14 @@ const PROBLEMS: Record<PdfProblem, string> = {
 const Title = () => <Heading className="text-[30px] leading-[1.12] sm:text-[38px]">Firma un PDF</Heading>;
 
 function Pick({ onPick }: { onPick: (chosen: Chosen) => void }) {
-    const input = useRef<HTMLInputElement>(null);
     const [problem, setProblem] = useState<PdfProblem | null>(null);
 
-    const pick = async (file: File | undefined) => {
-        if (!file) return;
+    const pick = async (file: File) => {
         setProblem(null);
         const bytes = new Uint8Array(await file.arrayBuffer());
         const found = await inspectPdf(bytes);
         if (typeof found === 'string') return setProblem(found);
         onPick({ bytes, name: file.name, ...found });
-    };
-    const drop = (event: DragEvent) => {
-        event.preventDefault();
-        void pick(event.dataTransfer.files[0]);
     };
 
     return (
@@ -112,31 +114,13 @@ function Pick({ onPick }: { onPick: (chosen: Chosen) => void }) {
             <p className="mt-3.5 max-w-[620px] text-base leading-relaxed text-ink-soft sm:text-[17px]">
                 Se firma aquí, en tu cartera. El documento no sale de tu navegador.
             </p>
-            <div
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={drop}
-                className="mt-7 flex min-h-[190px] max-w-[620px] flex-col items-center justify-center gap-3.5 rounded-[14px] border-[1.5px] border-dashed border-ink-mute bg-surface p-6 text-center"
-            >
-                <p className="text-[15px] leading-normal text-ink-soft">
-                    <span className="hidden sm:inline">Arrastra aquí el archivo o elígelo.</span>
-                    <span className="sm:hidden">Elige el archivo que quieres firmar.</span>
-                </p>
-                <Button variant="primary" className="h-11 px-5" onClick={() => input.current?.click()}>
-                    Elegir PDF
-                </Button>
-                <input
-                    ref={input}
-                    type="file"
-                    accept="application/pdf"
-                    className="hidden"
-                    onChange={(event) => {
-                        void pick(event.target.files?.[0]);
-                        // Para poder elegir otra vez el mismo.
-                        event.target.value = '';
-                    }}
-                />
-                <p className="text-[13px] text-ink-mute">Hasta 20 MB, sin contraseña y sin otras firmas.</p>
-            </div>
+            <PickFile
+                accept="application/pdf"
+                action="Elegir PDF"
+                narrow="Elige el archivo que quieres firmar."
+                hint="Hasta 20 MB, sin contraseña y sin otras firmas."
+                onPick={(file) => void pick(file)}
+            />
             {problem && (
                 <div className="mt-4 max-w-[620px]">
                     <Alert>{PROBLEMS[problem]}</Alert>
@@ -156,12 +140,12 @@ const urlOf = (bytes: Uint8Array) =>
 
 function Confirm({
     chosen,
-    signature,
+    id,
     onChange,
     onDone,
 }: {
     chosen: Chosen;
-    signature: Signature;
+    id: string;
     onChange: () => void;
     onDone: (result: Result) => void;
 }) {
@@ -181,7 +165,7 @@ function Confirm({
         setBusy(true);
         setWrong(false);
         try {
-            const signed = await signWithPassword(chosen, signature, password);
+            const signed = await signWithPassword(chosen, id, password);
             if (signed === 'wrong') {
                 setWrong(true);
                 return setBusy(false);
@@ -221,7 +205,7 @@ function Confirm({
             <form onSubmit={sign} className="mt-5 flex max-w-[620px] flex-col gap-[18px]">
                 <div className="sm:max-w-[320px]">
                     <Field
-                        label="Contraseña de tu firma"
+                        label="Contraseña"
                         name="password"
                         type="password"
                         autoComplete="current-password"
@@ -229,7 +213,7 @@ function Confirm({
                         aria-invalid={wrong}
                     />
                 </div>
-                {wrong && <Alert>Esa no es la contraseña de tu firma. Escríbela otra vez.</Alert>}
+                {wrong && <Alert>Esa no es tu contraseña. Escríbela otra vez.</Alert>}
                 <div>
                     <Button type="submit" variant="primary" disabled={busy} className="h-11 w-full sm:w-auto">
                         {busy ? 'Firmando…' : 'Firmar y descargar'}

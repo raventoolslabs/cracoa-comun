@@ -55,8 +55,8 @@ export function WalletInstall() {
         <>
             <h1 className="text-[30px] leading-[1.12] font-semibold text-balance sm:text-[38px]">Instala la cartera</h1>
             <p className="mt-3.5 max-w-[620px] text-base leading-relaxed text-ink-soft sm:text-[17px]">
-                Es una extensión del navegador que guarda tu identidad y te pide confirmar cada certificado. Necesitas
-                un ordenador con Chrome, Edge u otro navegador basado en Chromium.
+                Es una extensión del navegador que guarda tu identidad y tu firma, y te pide confirmar cada certificado.
+                Necesitas un ordenador con Chrome, Edge u otro navegador basado en Chromium.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <ButtonLink variant="primary" href={FILE} download className="h-11 w-full sm:w-auto sm:px-6">
@@ -104,13 +104,13 @@ export function WalletInstall() {
             <div className="mt-7 max-w-[620px] border-t border-line-soft pt-5 text-sm leading-relaxed text-ink-mute sm:mt-9">
                 <h2 className="text-base font-semibold text-ink">Antes de usarla</h2>
                 <p className="mt-1.5">
-                    Solo funciona en esta web y no ve ninguna otra página. No pide contraseña, así que no la instales en
-                    un ordenador compartido.
+                    Solo funciona en esta web y no ve ninguna otra página. Se abre con tu DNI o NIE y tu contraseña, y
+                    se bloquea sola si dejas de usarla.
                 </p>
                 <h2 className="mt-5 text-base font-semibold text-ink">Para actualizarla</h2>
                 <p className="mt-1.5">
                     Cuando hay una versión nueva, al abrir la cartera sale un botón. Púlsalo y se actualiza en el
-                    momento. Tu identidad y tu firma se conservan.
+                    momento. Tus identidades se conservan.
                 </p>
                 <p className="mt-2.5">
                     Si la tuya es anterior a la 0.4, no tiene ese botón. Descárgala una última vez, sustituye el

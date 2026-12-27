@@ -4,7 +4,14 @@ import type { Created } from '@comun/core/issuance';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, Modal, ModalFooter, Outcome, type OutcomeProps } from '@comun/ui/components';
 import { longDay } from '../../../lib/format';
-import { identify, openSignature, type OpenedSignature, revokeSignature, useWallet } from '../../../lib/wallet';
+import {
+    identify,
+    openSignature,
+    type OpenedSignature,
+    requestOf,
+    revokeSignature,
+    useWallet,
+} from '../../../lib/wallet';
 import { IDENTIFICATION, Identify, IdentifyAgain, Person, returnFromClave, Steps } from '../identification';
 import { WalletNeeded } from '../wallet-needed';
 
@@ -38,7 +45,7 @@ export function Signature() {
     const create = async () => {
         const attempt = ++current.current;
         setState('waiting');
-        const answer = await window.comun!.createSignature(opened!.offer).catch((): Created => 'failed');
+        const answer = await window.comun!.createSignature(requestOf(opened!)).catch((): Created => 'failed');
         // La cartera pudo crearla después de cancelar aquí: eso se cuenta siempre.
         if (answer === 'created' || current.current === attempt) setState(answer);
     };
@@ -64,7 +71,7 @@ export function Signature() {
             waiting: <Button onClick={goTo('identified')}>Cancelar</Button>,
             created: null,
             // Sin la cartera también se puede anular, y entonces no se puede crear otra.
-            revoked: wallet === 'ready' && <Button onClick={create}>Crear otra</Button>,
+            revoked: wallet === 'ready' && <Button onClick={create}>Crear otra firma</Button>,
             rejected: <Button onClick={goTo('identified')}>Volver a intentarlo</Button>,
             failed: <Button onClick={goTo('start')}>Volver a intentarlo</Button>,
         };
@@ -88,18 +95,19 @@ export function Signature() {
                         onStart={start}
                         data="Los verá quien reciba lo que firmes, que es una prueba sin validez legal. Guardamos tu número mientras la firma esté activa, para que puedas anularla."
                     >
-                        Para crear tu firma o anular la que tienes. Tu navegador te pedirá que elijas un certificado.
+                        Para crear tu identidad en la cartera, empezar de nuevo si has olvidado la contraseña o anular
+                        tu firma.
                     </Identify>
                 ) : (
                     <Person resident={opened!.resident} details={signature && <Validity {...signature} />}>
                         {signature ? (
                             <>
+                                {wallet === 'ready' && <Button onClick={create}>Empezar de nuevo</Button>}
                                 <Button onClick={() => setRevoking(true)}>Anular mi firma</Button>
-                                {wallet === 'ready' && <Button onClick={create}>Crear otra</Button>}
                             </>
                         ) : (
                             <Button variant="primary" onClick={create}>
-                                Crear mi firma
+                                Crear mi identidad
                             </Button>
                         )}
                         <Button onClick={goTo('start')}>No soy yo</Button>
@@ -114,10 +122,15 @@ export function Signature() {
                         <Steps steps={STEPS} />
                     </>
                 ) : signature ? (
-                    <Aside title="Cuándo anularla">
-                        Si has perdido la cartera, has olvidado la contraseña o crees que alguien la conoce. Crear otra
-                        anula la que tienes.
-                    </Aside>
+                    <div className="flex flex-col gap-[18px]">
+                        <Aside title="¿Has cambiado de ordenador?">
+                            Si exportaste tus certificados, impórtalos en la cartera y sigue con la misma firma.
+                        </Aside>
+                        <Aside title="¿No los exportaste o has olvidado la contraseña?">
+                            Empieza de nuevo: eliges otra contraseña y se crea otra firma. La que tienes se anula, y lo
+                            que firmaste sigue valiendo.
+                        </Aside>
+                    </div>
                 ) : (
                     <Aside title="Qué verán los demás">
                         Quien reciba un documento firmado por ti verá tu nombre y tu DNI, como en cualquier firma
@@ -149,10 +162,10 @@ const Validity = ({ since, expires_at }: NonNullable<OpenedSignature['signature'
 );
 
 const Aside = ({ title, children }: { title: string; children: ReactNode }) => (
-    <>
+    <div>
         <h2 className="text-base font-semibold">{title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-ink-mute">{children}</p>
-    </>
+    </div>
 );
 
 function Revoke({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => Promise<void> }) {
@@ -184,8 +197,8 @@ function Revoke({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () =
 
 const STEPS = [
     'Te identificas en la página de Cl@ve y vuelves aquí.',
-    'Eliges una contraseña en tu cartera. Te la pedirá cada vez que firmes.',
-    'Firmas tus documentos desde la cartera, sin entrar en esta página.',
+    'Eliges una contraseña en tu cartera. Te la pedirá al abrirla y cada vez que firmes.',
+    'Exportas tus certificados, por si cambias de ordenador.',
 ];
 
 const OUTCOMES: Record<Exclude<State, 'start' | 'identified'>, Omit<OutcomeProps, 'action'>> = {
@@ -199,7 +212,7 @@ const OUTCOMES: Record<Exclude<State, 'start' | 'identified'>, Omit<OutcomeProps
     created: {
         tone: 'brand',
         icon: 'check',
-        title: 'Tu firma está lista',
+        title: 'Tu identidad está lista',
         text: 'Abre la cartera cuando quieras firmar un PDF. Dentro de un minuto ya se podrá comprobar lo que firmes.',
     },
     revoked: {

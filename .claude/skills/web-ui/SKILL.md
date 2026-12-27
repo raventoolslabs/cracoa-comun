@@ -32,7 +32,8 @@ se espera a que lo acepten**. No hace falta para cambiar un texto, pasar un colo
   `Host`, `web/proxy.ts` no sirve nada más (`web/public-zone.ts`).
 - **Extensión** (`extension/`): la wallet. Vite + React + Tailwind v4 con los mismos tokens y piezas.
 
-En todas, el aviso **«Prueba, sin validez legal»** se ve siempre (`Pill tone="warning"`). La persona titular nunca ve
+El aviso **«Prueba, sin validez legal»** va en la cabecera de la administración (`Pill tone="warning"`), en cada documento y
+junto al botón de Cl@ve. En la zona pública basta con el pie, «Esto es un laboratorio», y la cartera no lo lleva. La persona titular nunca ve
 claves, firmas, hashes ni la palabra blockchain: ve «certificado», «código de verificación» y «comprobar».
 
 `fetch` no añade el `basePath`: la API de la app es `/comun/api/*`.

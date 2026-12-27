@@ -45,8 +45,37 @@ Quien tiene el X.509, que va dentro de cada documento firmado, llega a la entrad
 
 **Anularlo**: con Cl@ve, sin la cartera ni la contraseña. La fecha queda en la red. Si aún no se había registrado, no llega a estarlo.
 
-**En la cartera**, la semilla de la clave se guarda cifrada con AES-256-GCM. La clave de cifrado sale de la contraseña, de 10 caracteres o
-más, con Argon2id (3 pasadas, 64 MiB). Protege lo guardado, no un ordenador ya infectado.
+## Identidad en la cartera
+
+Una identidad es el certificado de la firma, su clave y la semilla de la que salen las claves de los certificados de empadronamiento
+([titular](formato-arbol.md#titular)). Puede haber varias en el mismo ordenador, cada una con su contraseña.
+
+**Cifrada** (`@comun/core/identity`): AES-256-GCM, con una clave que sale de la contraseña, de 10 caracteres o más, con Argon2id (3 pasadas,
+64 MiB) y 16 bytes de sal. Dentro van seguidos la semilla de la firma (32 bytes), la de los certificados (32) y el X.509 en DER. Al
+abrirla se comprueba que la clave es la del certificado.
+
+**En el ordenador** (`chrome.storage.local`) se guarda cifrada, con un código para encontrarla: Argon2id del DNI o NIE con una sal de ese
+ordenador. Ni el DNI ni el nombre quedan escritos.
+
+**Abierta**, y hasta 15 minutos después de usarla, en la memoria de Chrome están el certificado y la semilla de los certificados. La clave de
+la firma no: para firmar, exportar o cambiar la contraseña se escribe la contraseña.
+
+**Exportada**, es un archivo `.ide`: la misma identidad cifrada, con la contraseña que tenía entonces. Es JSON, con los bytes como listas de
+números:
+
+```json
+{ "format": "cracoa-comun-ide", "version": 1, "salt": […], "iv": […], "box": […] }
+```
+
+Para importarlo hacen falta el DNI o NIE y esa contraseña, y que la firma siga activa en la red. No se emite ni se anula nada.
+
+**Límites:**
+
+- **Quien tenga el archivo, o el perfil de Chrome, puede probar contraseñas sin límite.** Cada intento es lento, pero una fácil acaba cayendo.
+  Se corta anulando la firma con Cl@ve; para los certificados de empadronamiento, la administración los revoca o se espera a que caduquen.
+- **Cambiar la contraseña no cambia los archivos ya exportados**: se abren con la anterior.
+- Con el perfil de Chrome se puede probar si está un DNI concreto. Es lento, no imposible.
+- No protege un ordenador infectado mientras la cartera está abierta.
 
 ## PDF firmado
 

@@ -61,7 +61,7 @@ cada uno, y el servidor corta a quien falla muchas veces.
 
 ## Titular
 
-**Clave del certificado**: un par ML-DSA-65 que sale de `HKDF-SHA-256(semilla de la cartera, info)`, sin sal y con 32 bytes, donde
+**Clave del certificado**: un par ML-DSA-65 que sale de `HKDF-SHA-256(semilla de la identidad, info)`, sin sal y con 32 bytes, donde
 `info` es `"cracoa-comun:holder-key:v1:" ‖ c_nonce`, el nonce de OpenID4VCI con el que se pidió. Cada certificado tiene la suya, para
 que no se relacionen entre sí, y la cartera no guarda ninguna.
 

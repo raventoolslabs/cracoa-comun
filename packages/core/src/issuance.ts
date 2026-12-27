@@ -33,7 +33,15 @@ export interface Credential {
 
 /** Lo que la cartera entrega a la página: ella no se queda con el certificado. */
 export type Delivery = Pick<Credential, 'csv' | 'expires_at' | 'pdf'>;
-export type Receipt = Delivery | 'rejected' | 'failed';
+/** `noIdentity`, la cartera no tiene la de esa persona; `otherIdentity`, está abierta con la de otra. */
+export type Receipt = Delivery | 'rejected' | 'failed' | 'noIdentity' | 'otherIdentity';
+
+/** Lo que la página le pasa a la cartera para pedir algo: la oferta, y de quién es. */
+export interface OfferRequest {
+    offer: CredentialOffer;
+    /** Quien se ha identificado con Cl@ve. */
+    person: { idNumber: string; name: string };
+}
 
 /** Lo que la página le pasa a la cartera para demostrar un certificado sin dar el DNI. */
 export interface PresentationRequest {
@@ -44,7 +52,7 @@ export interface PresentationRequest {
     /** El reto del enlace. */
     nonce: string;
 }
-export type Presented = { proof: string } | 'rejected' | 'failed';
+export type Presented = { proof: string } | 'rejected' | 'failed' | 'noIdentity';
 
 /** El certificado de firma, un X.509 en base64. La cartera se lo queda. */
 export interface SignatureCredential {
@@ -52,8 +60,8 @@ export interface SignatureCredential {
 }
 export type Created = 'created' | 'rejected' | 'failed';
 
-/** La de lo que la cartera pone en la página. La 2 no sabía demostrar, y usaba la misma clave en todos los certificados. */
-export const WALLET_VERSION = 3;
+/** La de lo que la cartera pone en la página. La 3 no tenía identidades: no sabía de quién era lo que se le pedía. */
+export const WALLET_VERSION = 4;
 
 const KEY_PREFIX = 'cracoa-comun:holder-key:v1:';
 

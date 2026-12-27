@@ -51,6 +51,7 @@ function Reply({ nonce }: { nonce: string }) {
             if (cancelled()) return;
             if (answer === 'rejected') return setState('rejected');
             if (answer === 'failed') return setState('unavailable');
+            if (answer === 'noIdentity') return setState('foreign');
             setState('checking');
             setState(await sendProof(nonce, answer.proof));
         } catch {
@@ -184,7 +185,7 @@ const OUTCOMES: Record<Exclude<State, 'form'>, Omit<OutcomeProps, 'action'>> = {
         tone: 'warning',
         icon: 'cross',
         title: 'Ese certificado no es de esta cartera',
-        text: 'Revisa el código. Si pediste el certificado con otra cartera o antes de actualizar esta, pide uno nuevo.',
+        text: 'Revisa el código. Si lo pediste con otra cartera o con otra identidad, ábrela y vuelve a intentarlo. Si ya no la tienes, pide uno nuevo.',
     },
     expired: {
         tone: 'warning',

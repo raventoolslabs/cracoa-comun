@@ -1,6 +1,7 @@
 import {
     type Created,
     type CredentialOffer,
+    type OfferRequest,
     type PresentationRequest,
     type Presented,
     type Receipt,
@@ -14,9 +15,9 @@ declare global {
         /** Lo pone la cartera (extension/src/page.ts). */
         comun?: {
             version?: number;
-            receive(offer: CredentialOffer): Promise<Receipt>;
+            receive(request: OfferRequest): Promise<Receipt>;
             present(request: PresentationRequest): Promise<Presented>;
-            createSignature(offer: CredentialOffer): Promise<Created>;
+            createSignature(request: OfferRequest): Promise<Created>;
             /** Desde la 0.4. Al acabar, recarga la página. */
             update?(): void;
         };
@@ -71,6 +72,12 @@ export interface OpenedSignature extends Identified {
     /** Con lo que puede anularla. */
     revocation: string;
 }
+
+/** Lo que se le pide a la cartera, con quién lo pide: tiene que estar abierta con su identidad. */
+export const requestOf = ({ offer, resident: { idNumber, name } }: Identified): OfferRequest => ({
+    offer,
+    person: { idNumber, name },
+});
 
 /** Canjea un código de los que da identificarse. null, si hay que identificarse otra vez. */
 const exchange = (path: string, code: string) =>

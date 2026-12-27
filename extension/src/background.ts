@@ -1,9 +1,10 @@
 import { ISSUER_URL, PUBLIC_URL } from './config.js';
-import { CONFIGURATION_ID, SIGNATURE_ID } from '@comun/core/issuance';
+import { parseIdNumber } from '@comun/core/disclosure';
+import { CONFIGURATION_ID, type OfferRequest, SIGNATURE_ID } from '@comun/core/issuance';
 import { readOffer } from './issuance.js';
 import type { AnswerMessage, Pending, RequestMessage, UpdateMessage } from './messages.js';
 import { readRequest } from './presentation.js';
-import { saveUpdateTab, takeUpdated } from './storage.js';
+import { lock, LOCK_ALARM, saveUpdateTab, takeUpdated } from './storage.js';
 import { savedFolder } from './update.js';
 
 const { session } = chrome.storage;
@@ -27,8 +28,16 @@ const read = ({ type, id, request }: RequestMessage, tabId: number): Pending | n
         const wanted = readRequest(request);
         return wanted && { type, id, tabId, request: wanted };
     }
-    const code = readOffer(request, ISSUER_URL, type === 'receive' ? CONFIGURATION_ID : SIGNATURE_ID);
-    return code ? { type, id, tabId, code } : null;
+    const { offer, person } = (request ?? {}) as Partial<OfferRequest>;
+    if (type === 'createSignature') {
+        const code = readOffer(offer, ISSUER_URL, SIGNATURE_ID);
+        return code ? { type, id, tabId, code } : null;
+    }
+    const code = readOffer(offer, ISSUER_URL, CONFIGURATION_ID);
+    const { idNumber, name } = person ?? {};
+    if (!code || typeof idNumber !== 'string' || parseIdNumber(idNumber) !== idNumber) return null;
+    if (typeof name !== 'string' || name.length > 200) return null;
+    return { type, id, tabId, code, person: { idNumber, name } };
 };
 
 const open = async (message: RequestMessage, tabId: number) => {
@@ -70,6 +79,10 @@ chrome.runtime.onMessage.addListener((message: RequestMessage | UpdateMessage | 
             if (pending?.id === message.id) return settle(pending, message.answer);
         });
     }
+});
+
+chrome.alarms.onAlarm.addListener(({ name }) => {
+    if (name === LOCK_ALARM) void lock();
 });
 
 // Cerrar la ventana sin contestar es rechazar.

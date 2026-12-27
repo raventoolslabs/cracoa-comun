@@ -190,10 +190,17 @@ certificados. Sin esa variable, o sin las de Cl@ve, no se emite ninguno.
 
 ## Fase 3: cartera (`extension/`)
 
-Una extensión de Chrome (Manifest V3) que solo guarda la identidad y la firma de la persona: la semilla de la que sale la clave de cada
+Una extensión de Chrome (Manifest V3) que guarda identidades: la firma de una persona y la semilla de la que sale la clave de cada
 certificado, distinta en cada uno. Se abre para confirmar una petición, recibe el certificado, comprueba que es el suyo y se lo entrega a la
-página, que lo descarga. No guarda ninguno. Pedir y demostrar no lleva contraseña: la semilla está sin cifrar.
-La clave de la firma va aparte, cifrada con la contraseña que elige la persona.
+página, que lo descarga. No guarda ninguno.
+
+- **Cada identidad** se crea con Cl@ve en «Mi firma» y va cifrada con su contraseña. Sin ella no se piden certificados.
+- **Se abre con el DNI o NIE y la contraseña**, y se bloquea a los 15 minutos sin usarla, con «Bloquear» o al cerrar Chrome.
+- **Se lleva a otro ordenador** con «Exportar certificados», que descarga un archivo `.ide`, y «Importar certificados». El formato y lo que no
+  protege están en [docs/firma.md](docs/firma.md#identidad-en-la-cartera).
+- **Quien olvida la contraseña** y no ha exportado nada vuelve a empezar con Cl@ve: otra firma, y la anterior se anula.
+- **La cartera 0.4** guardaba una sola firma y la semilla, sin cifrar. Al actualizarla se escribe la contraseña de la firma, se convierte en
+  una identidad y se borra lo que estaba sin cifrar.
 
 La página reconoce una cartera anterior y pide actualizarla antes de emitir nada (`WALLET_VERSION`).
 
@@ -214,8 +221,8 @@ Para desarrollar, carga la carpeta `extension/dist` en `chrome://extensions`:
 
 - **El dominio** queda fijo al compilar, y la cartera no actúa en ningún otro. Sin `COMUN_PUBLIC_URL`, ni en el entorno ni
   en `.env`, es `http://localhost:6302`.
-- **El identificador** de la extensión sale de `KEY` (`extension/vite.config.ts`): si cambia, todo el mundo se queda sin su
-  identidad.
+- **El identificador** de la extensión sale de `KEY` (`extension/vite.config.ts`): si cambia, todo el mundo se queda sin sus
+  identidades, salvo quien las haya exportado.
 - **Para probar todo en local**, `pnpm dev` necesita esa misma dirección en `COMUN_PUBLIC_URL` y **una red propia**: con ella
   puesta el servidor también publica y registra, y lo que se escribe en la red no se borra.
 
@@ -245,7 +252,7 @@ La persona firma desde la cartera, en su propia pestaña: elige el PDF, escribe 
 Cualquiera la comprueba en `/comun/public/verify`. El documento no sale del navegador en ninguno de los dos casos; al servicio de fecha solo
 va la huella de la firma. El formato está en [docs/firma.md](docs/firma.md).
 
-- **Antes de firmar**, la cartera mira en la red si la firma sigue activa. Si se ha anulado, la olvida.
+- **Antes de firmar**, la cartera mira en la red si la firma sigue activa. Si se ha anulado, no firma.
 - **Para probar todos los bytes**, no una muestra: `EVERY_BYTE=0/4 npx tsx --test tests/pdf-signature.test.ts`, y lo mismo con `1/4`, `2/4`
   y `3/4` en otros procesos. Tarda unos minutos.
 
